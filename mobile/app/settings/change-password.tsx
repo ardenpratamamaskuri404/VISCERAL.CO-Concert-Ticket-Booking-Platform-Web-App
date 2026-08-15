@@ -3,6 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, ScrollView, Alert } from 'reac
 import { useRouter } from 'expo-router';
 import { Colors } from '../../src/constants/theme';
 import { Ionicons } from '@expo/vector-icons';
+import api from '../../src/api/axios';
 import GoldButton from '../../src/components/GoldButton';
 
 export default function ChangePasswordScreen() {
@@ -13,7 +14,7 @@ export default function ChangePasswordScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!oldPassword || !newPassword || !confirmPassword) {
       Alert.alert('Error', 'Semua kolom wajib diisi');
       return;
@@ -22,12 +23,23 @@ export default function ChangePasswordScreen() {
       Alert.alert('Error', 'Password baru dan konfirmasi tidak cocok');
       return;
     }
+    if (newPassword.length < 8) {
+      Alert.alert('Error', 'Password baru minimal 8 karakter');
+      return;
+    }
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      await api.put('/users/password', {
+        oldPassword,
+        newPassword,
+      });
       Alert.alert('Berhasil', 'Password berhasil diubah!');
       router.back();
-    }, 1500);
+    } catch (e: any) {
+      Alert.alert('Error', e.response?.data?.error || 'Gagal mengubah password');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

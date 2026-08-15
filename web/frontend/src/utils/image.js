@@ -13,10 +13,14 @@ export const getImageUrl = (pathOrUrl, type = 'events') => {
   }
 
   // Otherwise, construct the URL pointing to our Hono static assets server
-  const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3005';
-  
+  const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
+
+  if (pathOrUrl.includes('/assets/')) {
+    return `${backendUrl}${pathOrUrl.startsWith('/') ? pathOrUrl : '/' + pathOrUrl}`;
+  }
+
   // Ensure we don't double slash if the path already has a leading slash
   const cleanPath = pathOrUrl.startsWith('/') ? pathOrUrl.slice(1) : pathOrUrl;
-  
+
   return `${backendUrl}/assets/${type}/${cleanPath}`;
 };

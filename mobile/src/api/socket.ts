@@ -1,10 +1,8 @@
 import { io, Socket } from 'socket.io-client';
-import { Platform } from 'react-native';
+import { API_BASE_URL } from './config';
 
-const SOCKET_URL = 'https://wisdom-detection-uncharted.ngrok-free.dev';
-
-const getSocketUrl = () => {
-  return SOCKET_URL;
+const getSocketUrl = (): string => {
+  return API_BASE_URL;
 };
 
 let socket: Socket | null = null;

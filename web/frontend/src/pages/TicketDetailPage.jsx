@@ -48,6 +48,16 @@ export default function TicketDetailPage() {
 
   const event = events.find((e) => e.id === orderFound?.eventId) || events[0];
 
+  if (!event) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-brand-bgLight dark:bg-obsidian-dark text-brand-darkText dark:text-brand-lightText">
+        <div className="text-center animate-pulse">
+          <p className="font-bold text-lg mb-2">Memuat Data Event...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-brand-bgLight dark:bg-obsidian-dark text-brand-darkText dark:text-brand-lightText transition-colors">
       <Navbar />

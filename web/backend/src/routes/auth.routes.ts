@@ -46,7 +46,7 @@ authRoutes.post('/register', async (c) => {
     });
   } catch (error: any) {
     console.error('Register Error:', error);
-    return c.json({ error: 'Terjadi kesalahan pada server' }, 500);
+    return c.json({ error: 'Terjadi kesalahan pada server: ' + (error.message || String(error)) }, 500);
   }
 });
 

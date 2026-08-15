@@ -6,6 +6,7 @@ import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { Colors, Shadows } from '../../src/constants/theme';
 import GoldButton from '../../src/components/GoldButton';
 import api from '../../src/api/axios';
+import { getAssetUrl } from '../../src/api/config';
 import { Event, TicketCategory } from '../../src/types';
 import { Ionicons } from '@expo/vector-icons';
 import dayjs from 'dayjs';
@@ -49,9 +50,7 @@ export default function EventDetailScreen() {
   };
 
   const getImageUrl = (url?: string) => {
-    if (!url) return null;
-    if (url.startsWith('http')) return url;
-    return `https://wisdom-detection-uncharted.ngrok-free.dev/assets/events/${url}`;
+    return getAssetUrl(url, 'events');
   };
 
   const handleCheckout = () => {
@@ -167,7 +166,7 @@ export default function EventDetailScreen() {
                     <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: Colors.darkSurface, marginBottom: 8, borderWidth: ea.isHeadliner ? 2 : 0, borderColor: Colors.gold }}>
                       {ea.artist.photoUrl ? (
                         <Image 
-                          source={{ uri: `https://wisdom-detection-uncharted.ngrok-free.dev/assets/artists/${ea.artist.photoUrl}` }}
+                          source={{ uri: getAssetUrl(ea.artist.photoUrl, 'artists')! }}
                           style={{ width: '100%', height: '100%', borderRadius: 40 }}
                         />
                       ) : (

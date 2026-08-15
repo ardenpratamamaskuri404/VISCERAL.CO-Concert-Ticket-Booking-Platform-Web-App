@@ -155,7 +155,7 @@ export default function SeatSelectionScreen() {
                 }}
               >
                 <Text style={{ color: textColor, fontWeight: '800', fontSize: 14 }}>
-                  {seat.seatNumber.replace('S-', '')}
+                  {seat.seatNumber}
                 </Text>
               </TouchableOpacity>
             );

@@ -70,7 +70,7 @@ export default function CheckoutScreen() {
       }
     } catch (e: any) {
       console.error('Create order failed:', e.response?.data || e.message);
-      Alert.alert('Error', e.response?.data?.error || 'Gagal membuat pesanan');
+      Alert.alert('Error', e.response?.data?.message || e.response?.data?.error || 'Gagal membuat pesanan');
     } finally {
       setSubmitting(false);
     }
@@ -98,8 +98,8 @@ export default function CheckoutScreen() {
   const ticketPrice = Number(category.price);
   const qty = Number(quantity);
   const subtotal = ticketPrice * qty;
-  const platformFee = 2500;
-  const total = subtotal + platformFee;
+  const platformFee = 0;
+  const total = subtotal;
 
   return (
     <View style={{ flex: 1, backgroundColor: Colors.obsidian }}>
@@ -137,10 +137,12 @@ export default function CheckoutScreen() {
             </View>
             <Text style={{ color: Colors.white, fontSize: 14, fontWeight: '700' }}>Rp {subtotal.toLocaleString('id-ID')}</Text>
           </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ color: Colors.textMuted, fontSize: 14 }}>Biaya Layanan</Text>
-            <Text style={{ color: Colors.white, fontSize: 14, fontWeight: '700' }}>Rp {platformFee.toLocaleString('id-ID')}</Text>
-          </View>
+          {platformFee > 0 && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={{ color: Colors.textMuted, fontSize: 14 }}>Biaya Layanan</Text>
+              <Text style={{ color: Colors.white, fontSize: 14, fontWeight: '700' }}>Rp {platformFee.toLocaleString('id-ID')}</Text>
+            </View>
+          )}
         </View>
 
         {/* Payment Methods */}

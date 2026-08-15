@@ -67,7 +67,7 @@ export const StoreProvider = ({ children }) => {
   useEffect(() => {
     let socket;
     if (currentUser) {
-      const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3005';
+      const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
       socket = io(backendUrl);
 
       socket.on('new_order', (data) => {
@@ -189,6 +189,23 @@ export const StoreProvider = ({ children }) => {
   const [users, setUsers] = useState([]);
   const [refunds, setRefunds] = useState([]);
 
+  // Fetch orders based on current user role
+  const fetchOrders = async () => {
+    try {
+      if (!currentUser) return;
+      const orderUrl = (currentUser.role === 'ADMIN' || currentUser.role === 'SUPERADMIN') 
+        ? '/orders' 
+        : `/orders?customerId=${currentUser.id}`;
+        
+      const ordersRes = await api.get(orderUrl);
+      if (ordersRes.data && ordersRes.data.data) {
+        setOrders(ordersRes.data.data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch orders:', error);
+    }
+  };
+
   // Fetch initial data
   useEffect(() => {
     const fetchData = async () => {
@@ -206,13 +223,16 @@ export const StoreProvider = ({ children }) => {
         
         // Fetch Orders & Admin Data
         if (currentUser) {
-          const orderUrl = (currentUser.role === 'ADMIN' || currentUser.role === 'SUPERADMIN') 
-            ? '/orders' 
-            : `/orders?customerId=${currentUser.id}`;
-            
-          const ordersRes = await api.get(orderUrl);
-          if (ordersRes.data && ordersRes.data.data) {
-            setOrders(ordersRes.data.data);
+          await fetchOrders();
+
+          // Fetch unread notification count for the badge
+          try {
+            const notifRes = await api.get('/notifications/unread-count');
+            if (notifRes.data?.success) {
+              setUnreadNotificationCount(notifRes.data.count || 0);
+            }
+          } catch (e) {
+            console.error('Failed to fetch unread notifications:', e);
           }
 
           if (currentUser.role === 'SUPERADMIN') {
@@ -279,7 +299,7 @@ export const StoreProvider = ({ children }) => {
     }
   };
 
-  const rejectOrder = (orderId) => {
+  const rejectOrder = async (orderId) => {
     setOrders(prev => prev.map(ord => {
       if (ord.id === orderId) {
         return { ...ord, status: 'CANCELLED' };
@@ -287,6 +307,12 @@ export const StoreProvider = ({ children }) => {
       return ord;
     }));
     addAuditLog('REJECT_ORDER', orderId, { orderId });
+
+    try {
+      await api.put(`/orders/${orderId}/cancel`);
+    } catch (error) {
+      console.error('Failed to cancel order:', error);
+    }
   };
 
   const createOrder = async (orderData) => {
@@ -309,8 +335,9 @@ export const StoreProvider = ({ children }) => {
       }
     } catch (error) {
       console.error('Create Order Error:', error);
-      alert('Maaf, ' + (error.response?.data?.message || error.message));
-      return { success: false };
+      const message = error.response?.data?.message || error.response?.data?.error || error.message || 'Gagal membuat pesanan';
+      alert('Maaf, ' + message);
+      return { success: false, message };
     }
   };
 
@@ -451,6 +478,7 @@ export const StoreProvider = ({ children }) => {
       setArtists,
       orders,
       setOrders,
+      fetchOrders,
       adminNotifications,
       unreadCount,
       markAllNotificationsRead,

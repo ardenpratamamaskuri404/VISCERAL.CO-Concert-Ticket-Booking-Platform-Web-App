@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import AdminSidebar from '../components/AdminSidebar';
 import AdminTopbar from '../components/AdminTopbar';
 import { useStore } from '../context/StoreContext';
-import { socket } from '../App';
+import { socket } from '../utils/socket';
 import api from '../api/axios';
 import { MessageCircle, Send, User } from 'lucide-react';
 

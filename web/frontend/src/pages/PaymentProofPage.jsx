@@ -10,6 +10,9 @@ export default function PaymentProofPage() {
   const { orders, approveOrder } = useStore();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const [uploaded, setUploaded] = useState(false);
+  const [loading, setLoading] = useState(false);
   
   const dokuUrl = location.state?.dokuUrl;
 
@@ -33,9 +36,6 @@ export default function PaymentProofPage() {
   }
 
   const isManual = order.paymentMethod === 'MANUAL_TRANSFER';
-
-  const [uploaded, setUploaded] = useState(false);
-  const [loading, setLoading] = useState(false);
 
   // Handle Drag & Drop / File Upload for Manual Transfer
   const handleUpload = () => {

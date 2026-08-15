@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useStore } from '../context/StoreContext';
+import api from '../api/axios';
 import AdminSidebar from '../components/AdminSidebar';
 import AdminTopbar from '../components/AdminTopbar';
 import { CheckCircle2, XCircle, Eye, ShieldCheck, RefreshCw, FileText } from 'lucide-react';
@@ -10,13 +11,50 @@ export default function AdminVerificationPage() {
   const [selectedProof, setSelectedProof] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [refundLoading, setRefundLoading] = useState(false);
 
-  const handleApproveRefund = (refundId) => {
-    setRefunds(prev => prev.map(r => r.id === refundId ? { ...r, status: 'APPROVED' } : r));
+  // Load refund requests from backend when the REFUNDS tab is opened
+  useEffect(() => {
+    if (tab === 'REFUNDS') {
+      const fetchRefunds = async () => {
+        setRefundLoading(true);
+        try {
+          const res = await api.get('/orders/refunds');
+          if (res.data?.success) {
+            setRefunds(res.data.refunds);
+          }
+        } catch (error) {
+          console.error('Failed to fetch refunds:', error);
+        } finally {
+          setRefundLoading(false);
+        }
+      };
+      fetchRefunds();
+    }
+  }, [tab, setRefunds]);
+
+  const handleApproveRefund = async (refundId) => {
+    try {
+      const res = await api.put(`/orders/refunds/${refundId}/approve`);
+      if (res.data?.success) {
+        setRefunds(prev => prev.map(r => r.id === refundId ? { ...r, status: 'APPROVED' } : r));
+      }
+    } catch (error) {
+      console.error('Approve refund failed:', error);
+      alert('Gagal menyetujui refund: ' + (error.response?.data?.message || error.message));
+    }
   };
 
-  const handleRejectRefund = (refundId) => {
-    setRefunds(prev => prev.map(r => r.id === refundId ? { ...r, status: 'REJECTED' } : r));
+  const handleRejectRefund = async (refundId) => {
+    try {
+      const res = await api.put(`/orders/refunds/${refundId}/reject`);
+      if (res.data?.success) {
+        setRefunds(prev => prev.map(r => r.id === refundId ? { ...r, status: 'REJECTED' } : r));
+      }
+    } catch (error) {
+      console.error('Reject refund failed:', error);
+      alert('Gagal menolak refund: ' + (error.response?.data?.message || error.message));
+    }
   };
 
   const filteredOrders = orders.filter(ord => {
@@ -126,7 +164,7 @@ export default function AdminVerificationPage() {
                             {ord.paymentChannel || ord.paymentMethod}
                           </td>
                           <td className="py-4 font-extrabold text-gray-900 dark:text-white">
-                            Rp {ord.totalAmount.toLocaleString('id-ID')}
+                            Rp {Number(ord.totalAmount || 0).toLocaleString('id-ID')}
                           </td>
                           <td className="py-4">
                             {ord.paymentProof ? (
@@ -226,12 +264,26 @@ export default function AdminVerificationPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-obsidian-border text-xs">
+                    {refundLoading && (
+                      <tr>
+                        <td colSpan="6" className="py-10 text-center text-gray-500 font-bold">
+                          Memuat data refund...
+                        </td>
+                      </tr>
+                    )}
+                    {!refundLoading && refunds.length === 0 && (
+                      <tr>
+                        <td colSpan="6" className="py-10 text-center text-gray-500 font-bold">
+                          Belum ada permohonan refund.
+                        </td>
+                      </tr>
+                    )}
                     {refunds.map((ref) => (
                       <tr key={ref.id} className="hover:bg-gray-50 dark:hover:bg-obsidian-surface transition-colors">
                         <td className="py-4 font-mono font-bold text-gray-900 dark:text-white">{ref.orderNumber}</td>
                         <td className="py-4 font-bold">{ref.customerName}</td>
                         <td className="py-4 text-gray-600 dark:text-gray-300">{ref.reason}</td>
-                        <td className="py-4 font-extrabold text-gold">Rp {ref.amount.toLocaleString('id-ID')}</td>
+                        <td className="py-4 font-extrabold text-gold">Rp {Number(ref.amount || 0).toLocaleString('id-ID')}</td>
                         <td className="py-4">
                           <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase ${
                             ref.status === 'APPROVED' ? 'bg-green-500/20 text-green-500' : ref.status === 'REJECTED' ? 'bg-oxblood/20 text-oxblood' : 'bg-yellow-500/20 text-yellow-500'

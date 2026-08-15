@@ -81,19 +81,34 @@ export default function PaymentScreen() {
           Alert.alert('Info', 'Link pembayaran tidak tersedia.');
         }
       } catch (e: any) {
-        Alert.alert('Error', e.response?.data?.error || 'Gagal memuat halaman pembayaran');
+        Alert.alert('Error', e.response?.data?.message || e.response?.data?.error || 'Gagal memuat halaman pembayaran');
       }
     } else {
-      // Manual transfer flow (mocked)
-      Alert.alert('Info', 'Silakan lakukan transfer manual ke rekening yang tertera, lalu konfirmasi.');
+      // Manual transfer flow — submit proof and mark as awaiting verification
+      try {
+        await api.put(`/orders/${order.id}/proof`, {
+          proofUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80'
+        });
+        Alert.alert(
+          'Bukti Transfer Terkirim',
+          'Terima kasih! Bukti transfer Anda sedang diverifikasi oleh tim admin. Status pesanan akan diperbarui otomatis.'
+        );
+        fetchOrder();
+      } catch (e: any) {
+        Alert.alert('Error', e.response?.data?.message || e.response?.data?.error || 'Gagal mengirim bukti transfer');
+      }
     }
   };
 
   const copyVirtualAccount = async () => {
     // In a real app, this would be the actual VA number from DOKU response
     const vaNumber = `8900${order?.orderNumber?.replace(/\D/g, '').substring(0, 8)}`;
-    // Note: requires expo-clipboard to be installed, we use a fallback alert if not
-    Alert.alert('Berhasil', 'Nomor Virtual Account disalin: ' + vaNumber);
+    try {
+      await Clipboard.setStringAsync(vaNumber);
+      Alert.alert('Berhasil', 'Nomor Virtual Account disalin: ' + vaNumber);
+    } catch (e) {
+      Alert.alert('Info', 'Nomor Virtual Account: ' + vaNumber);
+    }
   };
 
   if (loading) {

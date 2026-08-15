@@ -12,7 +12,7 @@ export default function AdminReportsPage() {
     ? orders
     : orders.filter((o) => o.eventId === selectedEvent);
 
-  const totalRev = filteredOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+  const totalRev = filteredOrders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
 
   const handleExportCSV = () => {
     const csvContent = "data:text/csv;charset=utf-8," 
@@ -101,7 +101,7 @@ export default function AdminReportsPage() {
                       <td className="py-3.5 font-bold">{o.customerName}</td>
                       <td className="py-3.5 text-gray-600 dark:text-gray-300">{o.eventTitle}</td>
                       <td className="py-3.5 text-gold font-semibold">{o.paymentChannel || o.paymentMethod}</td>
-                      <td className="py-3.5 font-extrabold text-gray-900 dark:text-white">Rp {o.totalAmount.toLocaleString('id-ID')}</td>
+                      <td className="py-3.5 font-extrabold text-gray-900 dark:text-white">Rp {Number(o.totalAmount || 0).toLocaleString('id-ID')}</td>
                       <td className="py-3.5">
                         <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase ${
                           o.tickets?.[0]?.status === 'CHECKED_IN' ? 'bg-oxblood/20 text-oxblood border border-oxblood/40' :

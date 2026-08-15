@@ -209,7 +209,7 @@ export default function DetailEventPage() {
                         )}
                       </h4>
                       <span className="text-[10px] text-gray-500 dark:text-gray-400">
-                        Sisa Kuota: <strong className="text-gold font-bold">{cat.totalSeats} Kursi</strong>
+                        Sisa Kuota: <strong className="text-gold font-bold">{cat.availableSeats} Kursi</strong>
                       </span>
                     </div>
                     <div className="text-right">

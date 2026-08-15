@@ -17,15 +17,16 @@ export default function SeatMapPage() {
     }
   }, [currentUser, navigate]);
 
-  const event = events.find((e) => e.id === id) || events[0];
-  const category = event.categories?.find((c) => c.id === selectedCatId) || event.categories?.[0];
+  const event = events.find((e) => e.id === id);
+
+  const category = event?.categories?.find((c) => c.id === selectedCatId) || event?.categories?.[0];
 
   const isStandingCat = (() => {
     if (!category) return false;
     const n = category.name.toLowerCase();
     return n.includes('standing') || n.includes('festival') || n.includes('general') || n.includes('presale') || n.includes('pass') || n.includes('ga');
   })();
-  const requiresSeat = event.isSeated && !isStandingCat;
+  const requiresSeat = !!event && event.isSeated && !isStandingCat;
 
   const [seats, setSeats] = useState(category?.seats || []);
   const [selectedSeats, setSelectedSeats] = useState([]);
@@ -109,6 +110,7 @@ export default function SeatMapPage() {
     return `${m < 10 ? '0' + m : m}:${s < 10 ? '0' + s : s}`;
   };
 
+  if (!event) return <div className="pt-32 text-center">Memuat data event...</div>;
   if (!category) return <div className="pt-32 text-center">Kategori tidak ditemukan</div>;
 
   const isEarlyBird = () => {

@@ -4,23 +4,38 @@ import { useRouter } from 'expo-router';
 import { Colors } from '../../src/constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/context/AuthContext';
+import api from '../../src/api/axios';
 import GoldButton from '../../src/components/GoldButton';
 
 export default function EditProfileScreen() {
   const router = useRouter();
-  const { currentUser } = useAuth();
+  const { currentUser, updateUser } = useAuth();
   
   const [fullName, setFullName] = useState(currentUser?.fullName || '');
   const [phoneNumber, setPhoneNumber] = useState(currentUser?.phoneNumber || '');
   const [loading, setLoading] = useState(false);
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (!fullName.trim()) {
+      Alert.alert('Error', 'Nama lengkap tidak boleh kosong');
+      return;
+    }
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const res = await api.put('/users/profile', {
+        fullName: fullName.trim(),
+        phoneNumber: phoneNumber.trim(),
+      });
+      if (res.data?.data && currentUser) {
+        await updateUser({ ...currentUser, ...res.data.data });
+      }
       Alert.alert('Berhasil', 'Profil berhasil diperbarui!');
       router.back();
-    }, 1500);
+    } catch (e: any) {
+      Alert.alert('Error', e.response?.data?.error || 'Gagal memperbarui profil');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

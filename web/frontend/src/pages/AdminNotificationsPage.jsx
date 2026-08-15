@@ -112,7 +112,7 @@ export default function AdminNotificationsPage() {
                             {notif.title}
                           </h3>
                           <span className="text-[10px] text-gray-400 font-bold whitespace-nowrap">
-                            {new Date(notif.createdAt).toLocaleDateString('id-ID', { hour: '2-digit', minute: '2-digit' })}
+                            {new Date(notif.createdAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
                         <p className={`text-xs ${notif.isRead ? 'text-gray-500' : 'text-gray-700 dark:text-gray-300'}`}>

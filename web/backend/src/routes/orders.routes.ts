@@ -79,6 +79,85 @@ ordersRoutes.get('/', async (c) => {
   }
 });
 
+// Get all refund requests (Admin/Superadmin)
+ordersRoutes.get('/refunds', authMiddleware, async (c) => {
+  try {
+    const user = c.get('user');
+    if (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+      return c.json({ success: false, message: 'Akses ditolak. Admin role required.' }, 403);
+    }
+
+    const refunds = await prisma.refund.findMany({
+      include: {
+        order: {
+          include: { customer: { select: { id: true, fullName: true } } }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    const formatted = refunds.map(r => ({
+      id: r.id,
+      orderId: r.orderId,
+      orderNumber: r.order.orderNumber,
+      customerId: r.order.customer.id,
+      customerName: r.order.customer.fullName,
+      reason: r.reason,
+      amount: Number(r.order.totalAmount),
+      status: r.status,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt
+    }));
+
+    return c.json({ success: true, refunds: formatted });
+  } catch (error: any) {
+    console.error('Get Refunds Error:', error);
+    return c.json({ success: false, message: error.message }, 500);
+  }
+});
+
+// Approve refund request (Admin/Superadmin)
+ordersRoutes.put('/refunds/:id/approve', authMiddleware, async (c) => {
+  try {
+    const user = c.get('user');
+    if (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+      return c.json({ success: false, message: 'Akses ditolak. Admin role required.' }, 403);
+    }
+
+    const refundId = c.req.param('id');
+    const refund = await prisma.refund.update({
+      where: { id: refundId },
+      data: { status: 'APPROVED', processedBy: user.id }
+    });
+
+    return c.json({ success: true, message: 'Refund disetujui', refund });
+  } catch (error: any) {
+    console.error('Approve Refund Error:', error);
+    return c.json({ success: false, message: error.message }, 500);
+  }
+});
+
+// Reject refund request (Admin/Superadmin)
+ordersRoutes.put('/refunds/:id/reject', authMiddleware, async (c) => {
+  try {
+    const user = c.get('user');
+    if (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+      return c.json({ success: false, message: 'Akses ditolak. Admin role required.' }, 403);
+    }
+
+    const refundId = c.req.param('id');
+    const refund = await prisma.refund.update({
+      where: { id: refundId },
+      data: { status: 'REJECTED', processedBy: user.id }
+    });
+
+    return c.json({ success: true, message: 'Refund ditolak', refund });
+  } catch (error: any) {
+    console.error('Reject Refund Error:', error);
+    return c.json({ success: false, message: error.message }, 500);
+  }
+});
+
 // Get Order by ID
 ordersRoutes.get('/:id', async (c) => {
   try {
@@ -167,6 +246,7 @@ ordersRoutes.post('/checkout', authMiddleware, async (c) => {
 
     if (paymentMethod === 'MANUAL_TRANSFER') mappedPaymentMethod = 'MANUAL_TRANSFER';
     else if (paymentMethod === 'DOKU_QRIS') mappedPaymentMethod = 'DOKU_QRIS';
+    else if (paymentMethod === 'DOKU_EWALLET') mappedPaymentMethod = 'DOKU_EWALLET';
     else if (['MANDIRI_VA', 'BCA_VA', 'BRI_VA', 'BNI_VA', 'DOKU_VA'].includes(paymentMethod)) mappedPaymentMethod = 'DOKU_VA';
     else if (['SHOPEEPAY', 'OVO', 'DANA'].includes(paymentMethod)) mappedPaymentMethod = 'DOKU_EWALLET';
 
@@ -183,8 +263,32 @@ ordersRoutes.post('/checkout', authMiddleware, async (c) => {
           create: processedTickets
         }
       },
-      include: { tickets: true }
+      include: {
+        tickets: {
+          include: {
+            seat: true,
+            category: { include: { event: true } }
+          }
+        }
+      }
     });
+
+    // Normalize response shape agar konsisten dengan GET /orders
+    const formattedOrder = {
+      ...order,
+      totalAmount: Number(order.totalAmount),
+      eventId: order.tickets[0]?.category?.event?.id || null,
+      eventTitle: order.tickets[0]?.category?.event?.title || 'Unknown Event',
+      venueName: order.tickets[0]?.category?.event?.venueName || '',
+      eventDate: order.tickets[0]?.category?.event?.eventDate?.toISOString() || '',
+      tickets: order.tickets.map(t => ({
+        id: t.id,
+        ticketCode: t.ticketCode,
+        seatNumber: t.seat?.seatNumber || 'Festival (Tanpa Kursi)',
+        categoryName: t.category?.name || 'Unknown',
+        status: t.status
+      }))
+    };
 
     let dokuUrl = null;
     if (mappedPaymentMethod !== 'MANUAL_TRANSFER') {
@@ -197,7 +301,7 @@ ordersRoutes.post('/checkout', authMiddleware, async (c) => {
     return c.json({
       success: true,
       message: 'Berhasil membuat pesanan',
-      order,
+      order: formattedOrder,
       paymentUrl: dokuUrl
     });
   } catch (error: any) {
@@ -418,6 +522,43 @@ ordersRoutes.put('/:id/approve', async (c) => {
     return c.json({ success: false, message: 'Pesanan sudah lunas atau dibatalkan' }, 400);
   } catch (error: any) {
     console.error('Approve error:', error);
+    return c.json({ success: false, message: error.message }, 500);
+  }
+});
+
+// Cancel Order (Admin rejects / Customer cancels PENDING order)
+ordersRoutes.put('/:id/cancel', authMiddleware, async (c) => {
+  try {
+    const orderId = c.req.param('id');
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: { tickets: true }
+    });
+
+    if (!order) return c.json({ success: false, message: 'Pesanan tidak ditemukan' }, 404);
+
+    if (order.status !== 'PENDING') {
+      return c.json({ success: false, message: 'Hanya pesanan PENDING yang bisa dibatalkan' }, 400);
+    }
+
+    await prisma.order.update({
+      where: { id: order.id },
+      data: { status: 'CANCELLED' }
+    });
+
+    // Release locked seats back to AVAILABLE
+    for (const ticket of order.tickets) {
+      if (ticket.seatId) {
+        await prisma.seat.update({
+          where: { id: ticket.seatId },
+          data: { status: 'AVAILABLE', lockedUntil: null, lockedByUserId: null }
+        });
+      }
+    }
+
+    return c.json({ success: true, message: 'Pesanan berhasil dibatalkan' });
+  } catch (error: any) {
+    console.error('Cancel Order Error:', error);
     return c.json({ success: false, message: error.message }, 500);
   }
 });

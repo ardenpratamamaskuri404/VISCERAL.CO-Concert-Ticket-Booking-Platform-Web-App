@@ -41,7 +41,7 @@ async function processEventCategories(event: any) {
 
       // Generate all seats based on totalSeats for UI grid
       for (let i = 1; i <= cat.totalSeats; i++) {
-        const seatNumber = `S-${i}`;
+        const seatNumber = `S${i}`;
         if (dbSeatsMap.has(seatNumber)) {
           seats.push(dbSeatsMap.get(seatNumber));
         } else {
@@ -250,7 +250,7 @@ eventsRoutes.put('/:id', authMiddleware, async (c) => {
         ...(title && { title }),
         ...(venueName && { venueName }),
         ...(description && { description }),
-        ...(eventDateStr && { eventDate: new Date(eventDateStr) }),
+        ...(eventDateStr && { eventDate: eventDateStr.includes('T') ? new Date(eventDateStr) : new Date(`${eventDateStr}T00:00:00`) }),
         ...(bannerUrl && { bannerUrl })
       }
     });

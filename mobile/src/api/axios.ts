@@ -1,22 +1,10 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
-
-// Untuk Android emulator gunakan 10.0.2.2, untuk device fisik gunakan IP lokal
-const getBaseUrl = () => {
-  if (Platform.OS === 'android') {
-    return 'http://10.0.2.2:3005/api'; // Android emulator
-  }
-  return 'http://localhost:3005/api'; // iOS simulator
-};
+import { API_URL } from './config';
 
 const api = axios.create({
-  // UPDATE URL DI BAWAH INI DENGAN URL NGROK YANG BARU (lihat di terminal ngrok)
-  baseURL: 'https://wisdom-detection-uncharted.ngrok-free.dev/api',
-  timeout: 10000,
-  headers: {
-    'ngrok-skip-browser-warning': 'true' // Penting agar API tidak di-blokir oleh halaman peringatan ngrok
-  }
+  baseURL: API_URL,
+  timeout: 15000,
 });
 
 // Request interceptor — attach JWT token
@@ -53,7 +41,7 @@ api.interceptors.response.use(
 
 export default api;
 
-// Helper to update baseURL dynamically (for connecting to local network IP)
+// Helper to update baseURL dynamically (for connecting to a custom IP / ngrok without editing code)
 export const setApiBaseUrl = (url: string) => {
   api.defaults.baseURL = url;
 };

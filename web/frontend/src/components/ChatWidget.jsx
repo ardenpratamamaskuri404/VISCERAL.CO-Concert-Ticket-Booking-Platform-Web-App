@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { MessageCircle, X, Send, User } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { socket } from '../App';
+import { socket } from '../utils/socket';
 import api from '../api/axios';
 
 export default function ChatWidget() {

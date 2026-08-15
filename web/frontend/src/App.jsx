@@ -2,7 +2,6 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { StoreProvider } from './context/StoreContext';
 import { AdminRoute, CustomerRoute } from './components/RouteGuards';
-import { io } from 'socket.io-client';
 
 // Import All 20 Web Pages
 import LandingPage from './pages/LandingPage';
@@ -32,9 +31,6 @@ import AdminSettingsPage from './pages/AdminSettingsPage';
 import AdminNotificationsPage from './pages/AdminNotificationsPage';
 import AdminChatPage from './pages/AdminChatPage';
 import ChatWidget from './components/ChatWidget';
-
-// Initialize Socket.io Connection
-export const socket = io(import.meta.env.VITE_BACKEND_URL || 'http://localhost:3005');
 
 export default function App() {
   return (
