@@ -194,10 +194,10 @@ export default function AdminNotificationsPage() {
         };
       case 'AUDIT_LOG':
         return {
-          icon: <ShieldCheck className="w-4 h-4 text-purple-600 dark:text-purple-400" />,
-          bg: 'bg-purple-500/10 border-purple-500/20',
+          icon: <ShieldCheck className="w-4 h-4 text-cyan-500 dark:text-cyan-400" />,
+          bg: 'bg-cyan-500/10 border-cyan-500/20',
           label: 'Audit Sistem',
-          pill: 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/20',
+          pill: 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20',
         };
       case 'NEW_USER':
         return {
@@ -293,7 +293,7 @@ export default function AdminNotificationsPage() {
                 <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   {isSuperadmin ? 'Aktivitas Audit' : 'Sudah Dibaca'}
                 </p>
-                <p className="text-2xl font-extrabold text-purple-600 dark:text-purple-400 mt-1">
+                <p className="text-2xl font-extrabold text-cyan-500 dark:text-cyan-400 mt-1">
                   {isSuperadmin ? stats.audits : stats.read}
                 </p>
               </div>

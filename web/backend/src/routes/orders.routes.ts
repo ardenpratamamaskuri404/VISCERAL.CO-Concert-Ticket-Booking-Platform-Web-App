@@ -71,7 +71,9 @@ ordersRoutes.get('/', authMiddleware, async (c) => {
           ticketCode: t.ticketCode,
           seatNumber: t.seat?.seatNumber || 'Festival (Tanpa Kursi)',
           categoryName: t.category?.name || 'Unknown',
-          status: t.status
+          status: t.status,
+          checkedInAt: t.checkedInAt ? t.checkedInAt.toISOString() : null,
+          checkedInByAdmin: t.checkedInByAdmin
         }))
       };
     }));

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import Navbar from '../components/Navbar';
-import { ArrowLeft, Clock, Ticket, AlertTriangle, Plus, Minus } from 'lucide-react';
+import { ArrowLeft, Clock, Ticket, AlertTriangle, Plus, Minus, Flame, Accessibility, Star } from 'lucide-react';
 
 export default function SeatMapPage() {
   const { id } = useParams();
@@ -22,8 +22,19 @@ export default function SeatMapPage() {
 
   const isStandingCat = (() => {
     if (!category) return false;
-    const n = category.name.toLowerCase();
-    return n.includes('standing') || n.includes('festival') || n.includes('general') || n.includes('presale') || n.includes('pass') || n.includes('ga');
+    if (category.seatingType === 'STANDING') return true;
+    if (category.seatingType === 'SEATED') return false;
+    if (event.isSeated === false) return true;
+    const n = (category.name || '').toLowerCase();
+    return (
+      n.includes('standing') ||
+      n.includes('festival') ||
+      n.includes('general') ||
+      n.includes('presale') ||
+      n.includes('pass') ||
+      n.includes('ga') ||
+      n.includes('bebas')
+    );
   })();
   const requiresSeat = event.isSeated && !isStandingCat;
 
@@ -157,8 +168,8 @@ export default function SeatMapPage() {
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 flex items-center justify-center gap-2">
                   Kategori: <strong className="text-gold font-bold">{category.name}</strong>
                   {isEarlyBird() && (
-                    <span className="animate-pulse bg-gold/20 text-gold border border-gold px-2 py-0.5 rounded text-[9px] uppercase tracking-widest font-black">
-                      🔥 Early Bird
+                    <span className="animate-pulse bg-gold/20 text-gold border border-gold px-2 py-0.5 rounded text-[9px] uppercase tracking-widest font-black inline-flex items-center gap-1">
+                      <Flame className="w-3 h-3 fill-gold text-gold" /> Early Bird
                     </span>
                   )}
                   <span>
@@ -171,13 +182,24 @@ export default function SeatMapPage() {
               </div>
 
               {!requiresSeat ? (
-                <div className="flex flex-col items-center justify-center py-10 space-y-8">
-                  <div className="w-full h-32 rounded-2xl bg-gradient-to-t from-gray-200 to-gray-100 dark:from-obsidian-surface dark:to-obsidian-card border border-gray-300 dark:border-obsidian-border flex items-center justify-center overflow-hidden relative">
-                     <div className="absolute inset-0 opacity-10 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-gold via-transparent to-transparent"></div>
-                     <div className="z-10 text-center">
-                       <span className="text-xl font-extrabold tracking-widest opacity-80">STANDING AREA</span>
-                       <p className="text-xs mt-1 text-gray-500">Bebas memilih tempat berdiri di area ini</p>
-                     </div>
+                <div className="flex flex-col items-center justify-center py-8 space-y-6">
+                  <div className="w-full py-6 px-4 rounded-2xl bg-gradient-to-t from-gray-200 to-gray-100 dark:from-obsidian-surface dark:to-obsidian-card border border-gray-300 dark:border-obsidian-border flex flex-col items-center justify-center overflow-hidden relative text-center">
+                    <div className="absolute inset-0 opacity-10 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-gold via-transparent to-transparent"></div>
+                    <div className="z-10">
+                      <span className="text-xl font-extrabold tracking-widest text-gold opacity-90">STANDING AREA (FESTIVAL)</span>
+                      <p className="text-xs mt-1 text-gray-600 dark:text-gray-300">
+                        Area bebas berdiri tanpa nomor kursi. Penonton bebas memilih spot berdiri di lokasi acara.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Accessibility reminder */}
+                  <div className="w-full p-3 rounded-2xl bg-gold/10 border border-gold/30 text-xs text-gray-700 dark:text-gray-300 flex items-start gap-2.5">
+                    <Accessibility className="w-4 h-4 text-gold shrink-0 mt-0.5" />
+                    <div className="text-[11px] leading-relaxed">
+                      <strong className="text-gold block font-bold mb-0.5">Perhatian Kenyamanan:</strong>
+                      Bagi penonton lansia, ibu hamil, atau yang membutuhkan kenyamanan tempat duduk selama konser berlangsung, disarankan kembali ke halaman sebelumnya dan memilih kategori <strong>Kursi Bernomor (Seated)</strong> seperti VIP atau CAT.
+                    </div>
                   </div>
                   
                   <div className="flex flex-col items-center gap-4">
@@ -201,8 +223,8 @@ export default function SeatMapPage() {
                 </div>
               ) : (
                 <>
-                  <div className="w-full py-3 mb-10 rounded-2xl bg-gradient-to-r from-oxblood via-gold to-oxblood text-obsidian text-center font-extrabold text-xs uppercase tracking-widest shadow-gold-glow">
-                    ★ PANGGUNG UTAMA / STAGE ★
+                  <div className="w-full py-3 mb-10 rounded-2xl bg-gradient-to-r from-oxblood via-gold to-oxblood text-obsidian text-center font-extrabold text-xs uppercase tracking-widest shadow-gold-glow flex items-center justify-center gap-2">
+                    <Star className="w-3.5 h-3.5 fill-current" /> PANGGUNG UTAMA / STAGE <Star className="w-3.5 h-3.5 fill-current" />
                   </div>
 
                   <div className="flex flex-wrap justify-center gap-6 mb-8 text-xs font-medium">

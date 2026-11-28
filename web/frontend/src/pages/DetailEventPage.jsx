@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
-import { MapPin, Calendar, Clock, Sparkles, ShieldAlert, X, ShieldCheck, ChevronRight, Ticket, ArrowLeft } from 'lucide-react';
+import { MapPin, Calendar, Clock, Sparkles, ShieldAlert, X, ShieldCheck, ChevronRight, Ticket, ArrowLeft, Flame, Users, Armchair } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import { getImageUrl } from '../utils/image';
 import { formatWibTime } from '../utils/date';
@@ -190,70 +190,117 @@ export default function DetailEventPage() {
         <div className="space-y-6">
           <div className="bg-white dark:bg-obsidian-card p-6 rounded-3xl border border-gray-200 dark:border-obsidian-border shadow-obsidian-glow sticky top-24">
             <h3 className="text-lg font-extrabold mb-1">Pilih Kategori Tiket</h3>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-6">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
               Harga belum termasuk pajak pemerintah 10%.
             </p>
 
+            {/* Accessibility & Comfort Notice */}
+            <div className="mb-5 p-3 rounded-2xl bg-gold/10 border border-gold/30 text-xs text-gray-700 dark:text-gray-300">
+              <span className="text-gold font-extrabold flex items-center gap-1.5 mb-1 text-[11px]">
+                <Sparkles className="w-3.5 h-3.5 text-gold" />
+                Penyesuaian Tempat Duduk & Berdiri
+              </span>
+              <p className="text-[11px] leading-relaxed text-gray-600 dark:text-gray-300">
+                Pilih kategori <strong>Kursi Bernomor (Seated)</strong> untuk kenyamanan lansia, ibu hamil, atau anak-anak. Pilih <strong>Area Bebas (Standing)</strong> untuk menonton festival secara dinamis.
+              </p>
+            </div>
+
             <div className="space-y-4">
-              {event.categories.map((cat) => (
-                <div
-                  key={cat.id}
-                  className="p-4 rounded-2xl bg-gray-50 dark:bg-obsidian-surface border border-gray-200 dark:border-obsidian-border hover:border-gold/60 transition-all flex flex-col justify-between"
-                >
-                  <div className="flex justify-between items-start mb-2">
-                    <div>
-                      <h4 className="font-extrabold text-sm text-gray-900 dark:text-white flex items-center gap-2">
-                        {cat.name}
-                        {isEarlyBirdActive(cat) && (
-                          <span className="animate-pulse bg-gold/20 text-gold border border-gold px-2 py-0.5 rounded text-[9px] uppercase tracking-widest font-black">
-                            🔥 Early Bird
-                          </span>
-                        )}
-                      </h4>
-                      <span className="text-[10px] text-gray-500 dark:text-gray-400">
-                        Sisa Kuota: <strong className="text-gold font-bold">{cat.totalSeats} Kursi</strong>
-                      </span>
-                    </div>
-                    <div className="text-right">
-                      {isEarlyBirdActive(cat) ? (
-                        <div className="flex flex-col">
-                          <span className="text-[10px] text-gray-400 line-through">
+              {event.categories.map((cat) => {
+                const isStanding = (() => {
+                  if (cat.seatingType === 'STANDING') return true;
+                  if (cat.seatingType === 'SEATED') return false;
+                  if (event.isSeated === false) return true;
+                  const n = (cat.name || '').toLowerCase();
+                  return (
+                    n.includes('standing') ||
+                    n.includes('festival') ||
+                    n.includes('general') ||
+                    n.includes('presale') ||
+                    n.includes('pass') ||
+                    n.includes('ga') ||
+                    n.includes('bebas')
+                  );
+                })();
+
+                return (
+                  <div
+                    key={cat.id}
+                    className="p-4 rounded-2xl bg-gray-50 dark:bg-obsidian-surface border border-gray-200 dark:border-obsidian-border hover:border-gold/60 transition-all flex flex-col justify-between"
+                  >
+                    <div className="flex justify-between items-start mb-2">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="font-extrabold text-sm text-gray-900 dark:text-white">
+                            {cat.name}
+                          </h4>
+                          {isEarlyBirdActive(cat) && (
+                            <span className="animate-pulse bg-gold/20 text-gold border border-gold px-2 py-0.5 rounded text-[9px] uppercase tracking-widest font-black inline-flex items-center gap-1">
+                              <Flame className="w-3 h-3 fill-gold text-gold" /> Early Bird
+                            </span>
+                          )}
+                          {isStanding ? (
+                            <span className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded text-[9px] uppercase tracking-wider font-extrabold inline-flex items-center gap-1">
+                              <Users className="w-3 h-3" /> Area Berdiri (Standing)
+                            </span>
+                          ) : (
+                            <span className="bg-gold/15 text-gold border border-gold/40 px-2 py-0.5 rounded text-[9px] uppercase tracking-wider font-extrabold inline-flex items-center gap-1">
+                              <Armchair className="w-3 h-3" /> Kursi Bernomor (Seated)
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-gray-500 dark:text-gray-400 block mt-1">
+                          Sisa Kuota:{' '}
+                          <strong className="text-gold font-bold">
+                            {cat.totalSeats} {isStanding ? 'Tiket (Area Berdiri Bebas)' : 'Kursi Bernomor'}
+                          </strong>
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        {isEarlyBirdActive(cat) ? (
+                          <div className="flex flex-col">
+                            <span className="text-[10px] text-gray-400 line-through">
+                              Rp {cat.price.toLocaleString('id-ID')}
+                            </span>
+                            <span className="text-sm font-extrabold text-gold">
+                              Rp {Number(cat.earlyBirdPrice).toLocaleString('id-ID')}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-sm font-extrabold text-gold">
                             Rp {cat.price.toLocaleString('id-ID')}
                           </span>
-                          <span className="text-sm font-extrabold text-gold">
-                            Rp {Number(cat.earlyBirdPrice).toLocaleString('id-ID')}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-sm font-extrabold text-gold">
-                          Rp {cat.price.toLocaleString('id-ID')}
-                        </span>
-                      )}
+                        )}
+                      </div>
                     </div>
-                  </div>
 
-                  <button
-                    onClick={() => {
-                      if (!event.salesClosed) {
-                        if (!currentUser) {
-                          setShowLoginModal(true);
-                        } else {
-                          navigate(`/seat-map/${event.id}?category=${cat.id}`);
+                    <button
+                      onClick={() => {
+                        if (!event.salesClosed) {
+                          if (!currentUser) {
+                            setShowLoginModal(true);
+                          } else {
+                            navigate(`/seat-map/${event.id}?category=${cat.id}`);
+                          }
                         }
-                      }
-                    }}
-                    disabled={event.salesClosed}
-                    className={`w-full py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all mt-2 ${
-                      event.salesClosed
-                        ? 'bg-gray-200 dark:bg-obsidian text-gray-400 cursor-not-allowed'
-                        : 'gold-gradient-btn text-obsidian shadow-gold-glow'
-                    }`}
-                  >
-                    {event.salesClosed ? 'Penjualan Ditutup' : 'Pilih Kursi (Seat Map)'}
-                    {!event.salesClosed && <ChevronRight className="w-4 h-4" />}
-                  </button>
-                </div>
-              ))}
+                      }}
+                      disabled={event.salesClosed}
+                      className={`w-full py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all mt-2 ${
+                        event.salesClosed
+                          ? 'bg-gray-200 dark:bg-obsidian text-gray-400 cursor-not-allowed'
+                          : 'gold-gradient-btn text-obsidian shadow-gold-glow'
+                      }`}
+                    >
+                      {event.salesClosed
+                        ? 'Penjualan Ditutup'
+                        : isStanding
+                        ? 'Pilih Tiket (Area Berdiri)'
+                        : 'Pilih Kursi (Seat Map)'}
+                      {!event.salesClosed && (isStanding ? <Ticket className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />)}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
 
             {event.salesClosed && (

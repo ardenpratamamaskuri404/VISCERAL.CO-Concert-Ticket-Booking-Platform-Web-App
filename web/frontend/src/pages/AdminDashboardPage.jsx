@@ -7,10 +7,23 @@ import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Toolti
 
 export default function AdminDashboardPage() {
   const { events, orders, currentUser } = useStore();
+  const [selectedEventId, setSelectedEventId] = useState('ALL');
   const [dateFilter, setDateFilter] = useState('ALL');
+  const [chartViewMode, setChartViewMode] = useState('DAILY'); // 'DAILY', 'WEEKLY', 'MONTHLY', 'ALL'
 
-  // Filter orders by date range
+  // Filter events based on selectedEventId
+  const targetedEvents = selectedEventId === 'ALL'
+    ? events
+    : events.filter(e => e.id === selectedEventId);
+
+  // Filter orders by event and by date range (immutable date math)
   const filteredOrders = orders.filter(o => {
+    // 1. Filter by Event
+    if (selectedEventId !== 'ALL' && o.eventId !== selectedEventId) {
+      return false;
+    }
+
+    // 2. Filter by Date range
     if (dateFilter === 'ALL') return true;
     const orderDate = new Date(o.createdAt);
     const now = new Date();
@@ -18,7 +31,8 @@ export default function AdminDashboardPage() {
     if (dateFilter === 'TODAY') {
       return orderDate.toDateString() === now.toDateString();
     } else if (dateFilter === 'THIS_WEEK') {
-      const oneWeekAgo = new Date(now.setDate(now.getDate() - 7));
+      const oneWeekAgo = new Date();
+      oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
       return orderDate >= oneWeekAgo;
     } else if (dateFilter === 'THIS_MONTH') {
       return orderDate.getMonth() === now.getMonth() && orderDate.getFullYear() === now.getFullYear();
@@ -26,20 +40,30 @@ export default function AdminDashboardPage() {
     return true;
   });
 
-  // Metrics calculation
-  const totalTicketsSold = events.reduce((acc, ev) => {
-    return acc + (ev.ticketCategories || ev.categories || []).reduce((sum, cat) => sum + ((cat.totalSeats || 0) - (cat.availableSeats || 0)), 0);
-  }, 0);
+  // Metrics calculation (Real-time data from paid orders & tickets)
+  const paidOrders = filteredOrders.filter((o) => o.status === 'PAID');
   
-  const totalSeats = events.reduce((acc, ev) => {
-    return acc + (ev.ticketCategories || ev.categories || []).reduce((sum, cat) => sum + (cat.totalSeats || 0), 0);
+  // Total tiket terjual: total jumlah tiket dari pesanan yang sudah lunas (PAID)
+  const totalTicketsSold = paidOrders.reduce((sum, o) => sum + (o.tickets?.length || 0), 0);
+  
+  // Total kapasitas tempat duduk / tiket di event yang difilter (atau seluruh event)
+  const totalSeats = targetedEvents.reduce((acc, ev) => {
+    return acc + (ev.ticketCategories || ev.categories || []).reduce((sum, cat) => sum + (Number(cat.totalSeats) || 0), 0);
   }, 0);
 
-  const totalRevenue = filteredOrders.filter((o) => o.status === 'PAID').reduce((acc, curr) => acc + Number(curr.totalAmount || 0), 0);
-  const occupancyPercentage = totalSeats > 0 ? Math.round((totalTicketsSold / totalSeats) * 100) : 0;
+  // Total pendapatan dari pesanan berstatus PAID
+  const totalRevenue = paidOrders.reduce((acc, curr) => acc + Number(curr.totalAmount || 0), 0);
   
-  // As a simulation for live gate check-in, we just base it on a fraction of sold tickets
-  const liveCheckinCount = Math.floor(totalTicketsSold * 0.4);
+  // Persentase okupansi aktual
+  const occupancyPercentage = totalSeats > 0 ? Number(((totalTicketsSold / totalSeats) * 100).toFixed(1)) : 0;
+  
+  // Live gate check-in aktual: tiket yang sudah discan di pintu masuk (checkedInAt !== null atau status === 'CHECKED_IN')
+  const liveCheckinCount = paidOrders.reduce((sum, o) => {
+    return sum + (o.tickets?.filter(t => t.checkedInAt != null || t.status === 'CHECKED_IN').length || 0);
+  }, 0);
+
+  // Status okupansi dinamis
+  const occupancyStatus = occupancyPercentage >= 75 ? 'Tinggi' : occupancyPercentage >= 25 ? 'Sedang' : 'Tersedia';
 
   // Chart Data Generation (Superadmin Only)
   const isSuperadmin = currentUser?.role === 'SUPERADMIN';
@@ -48,7 +72,7 @@ export default function AdminDashboardPage() {
   const paymentMethodsData = [];
   if (isSuperadmin) {
     const methodCounts = {};
-    filteredOrders.filter(o => o.status === 'PAID').forEach(o => {
+    paidOrders.forEach(o => {
       const raw = (o.paymentChannel && o.paymentChannel !== 'DOKU_CHECKOUT')
         ? o.paymentChannel
         : (o.paymentMethod || o.paymentChannel || 'Lainnya');
@@ -72,16 +96,82 @@ export default function AdminDashboardPage() {
     '#F97316',
   ];
 
-  // 2. Daily Revenue (Bar Chart)
-  const dailyRevenueData = [];
+  // 2. Revenue Chart Data - Multi-mode: Harian (7 Hari Real-time), Mingguan, Bulanan, Semua
+  const chartRevenueData = [];
   if (isSuperadmin) {
-    const revenueByDate = {};
-    filteredOrders.filter(o => o.status === 'PAID').forEach(o => {
-      const dateStr = new Date(o.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-      revenueByDate[dateStr] = (revenueByDate[dateStr] || 0) + Number(o.totalAmount);
-    });
-    for (const [date, rev] of Object.entries(revenueByDate)) {
-      dailyRevenueData.push({ date, revenue: rev });
+    if (chartViewMode === 'DAILY') {
+      // 7 Hari Terakhir berkelanjutan hingga hari ini (real-time)
+      const days = [];
+      const today = new Date();
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(today);
+        d.setDate(d.getDate() - i);
+        const dateKey = d.toISOString().slice(0, 10);
+        const label = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+        days.push({ key: dateKey, label });
+      }
+
+      days.forEach(day => {
+        const sum = paidOrders
+          .filter(o => new Date(o.createdAt).toISOString().slice(0, 10) === day.key)
+          .reduce((acc, curr) => acc + Number(curr.totalAmount || 0), 0);
+        chartRevenueData.push({ date: day.label, revenue: sum });
+      });
+    } else if (chartViewMode === 'WEEKLY') {
+      // Kelompokkan per minggu
+      const revenueByWeek = {};
+      paidOrders.forEach(o => {
+        const d = new Date(o.createdAt);
+        const dayOfWeek = d.getDay();
+        const diff = d.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
+        const monday = new Date(d);
+        monday.setDate(diff);
+        const weekKey = monday.toISOString().slice(0, 10);
+        const label = `Mg ${monday.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}`;
+        if (!revenueByWeek[weekKey]) {
+          revenueByWeek[weekKey] = { date: label, timestamp: monday.getTime(), revenue: 0 };
+        }
+        revenueByWeek[weekKey].revenue += Number(o.totalAmount || 0);
+      });
+      chartRevenueData.push(
+        ...Object.values(revenueByWeek)
+          .sort((a, b) => a.timestamp - b.timestamp)
+          .map(item => ({ date: item.date, revenue: item.revenue }))
+      );
+    } else if (chartViewMode === 'MONTHLY') {
+      // Kelompokkan per bulan
+      const revenueByMonth = {};
+      paidOrders.forEach(o => {
+        const d = new Date(o.createdAt);
+        const monthKey = d.toISOString().slice(0, 7);
+        const label = d.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+        if (!revenueByMonth[monthKey]) {
+          revenueByMonth[monthKey] = { date: label, timestamp: new Date(d.getFullYear(), d.getMonth(), 1).getTime(), revenue: 0 };
+        }
+        revenueByMonth[monthKey].revenue += Number(o.totalAmount || 0);
+      });
+      chartRevenueData.push(
+        ...Object.values(revenueByMonth)
+          .sort((a, b) => a.timestamp - b.timestamp)
+          .map(item => ({ date: item.date, revenue: item.revenue }))
+      );
+    } else {
+      // Mode 'ALL' (Semua Riwayat Harian)
+      const revenueByDate = {};
+      paidOrders.forEach(o => {
+        const d = new Date(o.createdAt);
+        const dateKey = d.toISOString().slice(0, 10);
+        const label = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+        if (!revenueByDate[dateKey]) {
+          revenueByDate[dateKey] = { date: label, timestamp: d.getTime(), revenue: 0 };
+        }
+        revenueByDate[dateKey].revenue += Number(o.totalAmount || 0);
+      });
+      chartRevenueData.push(
+        ...Object.values(revenueByDate)
+          .sort((a, b) => a.timestamp - b.timestamp)
+          .map(item => ({ date: item.date, revenue: item.revenue }))
+      );
     }
   }
 
@@ -94,21 +184,38 @@ export default function AdminDashboardPage() {
 
         <main className="p-6 md:p-8 space-y-8 overflow-y-auto">
           
-          <div className="flex justify-between items-center bg-white dark:bg-obsidian-card p-4 rounded-3xl border border-gray-200 dark:border-obsidian-border shadow-sm">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white dark:bg-obsidian-card p-4 rounded-3xl border border-gray-200 dark:border-obsidian-border shadow-sm">
             <h2 className="text-sm font-extrabold flex items-center gap-2">
               <Filter className="w-4 h-4 text-gold" />
-              Filter Dashboard
+              Filter Dashboard Real-time
             </h2>
-            <select
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-              className="px-4 py-2 rounded-xl text-xs bg-gray-50 dark:bg-obsidian-surface border border-gray-200 dark:border-obsidian-border focus:outline-none focus:border-gold font-semibold transition-colors"
-            >
-              <option value="ALL">Semua Waktu</option>
-              <option value="TODAY">Hari Ini</option>
-              <option value="THIS_WEEK">Minggu Ini</option>
-              <option value="THIS_MONTH">Bulan Ini</option>
-            </select>
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              {/* Event Filter */}
+              <select
+                value={selectedEventId}
+                onChange={(e) => setSelectedEventId(e.target.value)}
+                className="px-3 py-2 rounded-xl text-xs bg-gray-50 dark:bg-obsidian-surface border border-gray-200 dark:border-obsidian-border focus:outline-none focus:border-gold font-semibold transition-colors max-w-[220px] truncate"
+              >
+                <option value="ALL">Semua Event (Akumulasi)</option>
+                {events.map((ev) => (
+                  <option key={ev.id} value={ev.id}>
+                    {ev.title}
+                  </option>
+                ))}
+              </select>
+
+              {/* Date Filter */}
+              <select
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+                className="px-3 py-2 rounded-xl text-xs bg-gray-50 dark:bg-obsidian-surface border border-gray-200 dark:border-obsidian-border focus:outline-none focus:border-gold font-semibold transition-colors"
+              >
+                <option value="ALL">Semua Periode</option>
+                <option value="TODAY">Hari Ini</option>
+                <option value="THIS_WEEK">Minggu Ini</option>
+                <option value="THIS_MONTH">Bulan Ini</option>
+              </select>
+            </div>
           </div>
 
           {/* Top Metrics Cards (shadcn/ui style + Obsidian Gold token) */}
@@ -125,10 +232,10 @@ export default function AdminDashboardPage() {
               <div className="flex items-baseline justify-between">
                 <h2 className="text-3xl font-extrabold text-gray-900 dark:text-white">{totalTicketsSold}</h2>
                 <span className="text-xs font-bold text-green-500 flex items-center gap-0.5">
-                  <ArrowUpRight className="w-3.5 h-3.5" /> +14.2%
+                  <ArrowUpRight className="w-3.5 h-3.5" /> Real-time
                 </span>
               </div>
-              <p className="text-[10px] text-gray-400 mt-2">Termasuk VIP & Ekonomi</p>
+              <p className="text-[10px] text-gray-400 mt-2">Dari {paidOrders.length} Pesanan Lunas</p>
             </div>
 
             {/* Metric 2: Total Revenue (Inovasi) */}
@@ -142,10 +249,10 @@ export default function AdminDashboardPage() {
               <div className="flex items-baseline justify-between">
                 <h2 className="text-2xl font-extrabold text-gold">Rp {(totalRevenue / 1000000).toFixed(1)} Jt</h2>
                 <span className="text-xs font-bold text-green-500 flex items-center gap-0.5">
-                  <ArrowUpRight className="w-3.5 h-3.5" /> +18.5%
+                  <ArrowUpRight className="w-3.5 h-3.5" /> Real-time
                 </span>
               </div>
-              <p className="text-[10px] text-gray-400 mt-2">Pembayaran Doku & Manual</p>
+              <p className="text-[10px] text-gray-400 mt-2">Pembayaran Terkonfirmasi</p>
             </div>
 
             {/* Metric 3: Okupansi % (Inovasi) */}
@@ -158,13 +265,14 @@ export default function AdminDashboardPage() {
               </div>
               <div className="flex items-baseline justify-between">
                 <h2 className="text-3xl font-extrabold text-gray-900 dark:text-white">{occupancyPercentage}%</h2>
-                <span className="text-xs font-bold text-green-500 flex items-center gap-0.5">
-                  <ArrowUpRight className="w-3.5 h-3.5" /> High
+                <span className="text-xs font-bold text-gold flex items-center gap-0.5">
+                  <ArrowUpRight className="w-3.5 h-3.5" /> {occupancyStatus}
                 </span>
               </div>
               <div className="w-full bg-gray-100 dark:bg-obsidian-surface h-2 rounded-full mt-3 overflow-hidden">
-                <div className="bg-gold h-full rounded-full" style={{ width: `${occupancyPercentage}%` }}></div>
+                <div className="bg-gold h-full rounded-full" style={{ width: `${Math.min(100, Math.max(occupancyPercentage, 2))}%` }}></div>
               </div>
+              <p className="text-[10px] text-gray-400 mt-2">Kapasitas: {totalSeats.toLocaleString('id-ID')} Kursi</p>
             </div>
 
             {/* Metric 4: Live Check-in Gate Count (Inovasi) */}
@@ -181,7 +289,7 @@ export default function AdminDashboardPage() {
                   Live
                 </span>
               </div>
-              <p className="text-[10px] text-gray-400 mt-2">Discan di Pintu Masuk</p>
+              <p className="text-[10px] text-gray-400 mt-2">Dari {totalTicketsSold} Tiket Terjual</p>
             </div>
 
           </div>
@@ -233,25 +341,88 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              {/* Daily Revenue Bar Chart */}
+              {/* Revenue Bar Chart (Multi-mode: Harian, Mingguan, Bulanan, Semua) */}
               <div className="bg-white dark:bg-obsidian-card rounded-3xl border border-gray-200 dark:border-obsidian-border p-6 shadow-sm">
-                <h3 className="text-sm font-extrabold mb-4 pb-2 border-b border-gray-100 dark:border-obsidian-border flex items-center gap-2">
-                  Pendapatan Harian (Rp)
-                </h3>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-gray-100 dark:border-obsidian-border mb-4 gap-2">
+                  <div>
+                    <h3 className="text-sm font-extrabold flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-gold" />
+                      {chartViewMode === 'DAILY' && 'Pendapatan Harian (Rp)'}
+                      {chartViewMode === 'WEEKLY' && 'Pendapatan Mingguan (Rp)'}
+                      {chartViewMode === 'MONTHLY' && 'Pendapatan Bulanan (Rp)'}
+                      {chartViewMode === 'ALL' && 'Semua Riwayat Pendapatan (Rp)'}
+                    </h3>
+                    <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">
+                      {chartViewMode === 'DAILY' && 'Grafik penjualan per hari'}
+                      {chartViewMode === 'WEEKLY' && 'Akumulasi total pendapatan per minggu'}
+                      {chartViewMode === 'MONTHLY' && 'Tren omset pendapatan per bulan'}
+                      {chartViewMode === 'ALL' && 'Seluruh riwayat transaksi lunas'}
+                    </p>
+                  </div>
+
+                  {/* Filter Mode: Harian, Mingguan, Bulanan, Semua */}
+                  <div className="flex items-center gap-1 bg-gray-100 dark:bg-obsidian-surface p-1 rounded-xl self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => setChartViewMode('DAILY')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                        chartViewMode === 'DAILY'
+                          ? 'bg-gold text-obsidian shadow-sm'
+                          : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
+                      }`}
+                    >
+                      Harian
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChartViewMode('WEEKLY')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                        chartViewMode === 'WEEKLY'
+                          ? 'bg-gold text-obsidian shadow-sm'
+                          : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
+                      }`}
+                    >
+                      Mingguan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChartViewMode('MONTHLY')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                        chartViewMode === 'MONTHLY'
+                          ? 'bg-gold text-obsidian shadow-sm'
+                          : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
+                      }`}
+                    >
+                      Bulanan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChartViewMode('ALL')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                        chartViewMode === 'ALL'
+                          ? 'bg-gold text-obsidian shadow-sm'
+                          : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
+                      }`}
+                    >
+                      Semua
+                    </button>
+                  </div>
+                </div>
+
                 <div className="h-64">
-                  {dailyRevenueData.length > 0 ? (
+                  {chartRevenueData.length > 0 ? (
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={dailyRevenueData}>
+                      <BarChart data={chartRevenueData}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#333" opacity={0.2} />
                         <XAxis dataKey="date" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
                         <YAxis 
-                          tickFormatter={(value) => `${value / 1000000}M`}
+                          tickFormatter={(value) => `${(value / 1000000).toFixed(value >= 1000000 ? 1 : 2)}M`}
                           tick={{ fontSize: 10 }} 
                           tickLine={false} 
                           axisLine={false} 
                         />
                         <Tooltip
-                          formatter={(value) => [`Rp ${value.toLocaleString('id-ID')}`, 'Pendapatan']}
+                          formatter={(value) => [`Rp ${Number(value).toLocaleString('id-ID')}`, 'Pendapatan']}
                           contentStyle={{ backgroundColor: '#1A1A1A', borderColor: '#333', borderRadius: '12px', fontSize: '12px' }}
                           itemStyle={{ color: '#D4AF37' }}
                           cursor={{ fill: 'transparent' }}
@@ -260,7 +431,7 @@ export default function AdminDashboardPage() {
                       </BarChart>
                     </ResponsiveContainer>
                   ) : (
-                    <div className="h-full flex items-center justify-center text-gray-400 text-xs font-bold">Belum ada data pendapatan</div>
+                    <div className="h-full flex items-center justify-center text-gray-400 text-xs font-bold">Belum ada data pendapatan untuk periode ini</div>
                   )}
                 </div>
               </div>

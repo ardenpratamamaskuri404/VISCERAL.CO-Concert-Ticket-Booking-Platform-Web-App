@@ -32,9 +32,18 @@ export default function AdminTopbar({ title = 'Dashboard Monitoring' }) {
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [remainingSec, setRemainingSec] = useState(null);
+  const [currentRealTime, setCurrentRealTime] = useState(new Date());
   const searchRef = useRef(null);
 
   const isSuperadmin = currentUser?.role === 'SUPERADMIN';
+
+  // Live real-time clock yang berjalan setiap detik waktu nyata (WIB)
+  useEffect(() => {
+    const clockTimer = setInterval(() => {
+      setCurrentRealTime(new Date());
+    }, 1000);
+    return () => clearInterval(clockTimer);
+  }, []);
 
   // Live countdown sisa waktu sesi login (sinkron dengan JWT exp)
   useEffect(() => {
@@ -68,6 +77,16 @@ export default function AdminTopbar({ title = 'Dashboard Monitoring' }) {
     const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
+  const formatLiveClock = (date) => {
+    if (!date) return '--:--:--';
+    return date.toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).replace(/\./g, ':');
   };
 
   const searchResults = useMemo(() => {
@@ -190,7 +209,7 @@ export default function AdminTopbar({ title = 'Dashboard Monitoring' }) {
                         {item.type === 'Event' ? (
                           <Calendar className="w-3.5 h-3.5 text-gold shrink-0" />
                         ) : item.type === 'Artis' ? (
-                          <Disc3 className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+                          <Disc3 className="w-3.5 h-3.5 text-cyan-500 dark:text-cyan-400 shrink-0" />
                         ) : (
                           <Ticket className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                         )}
@@ -233,20 +252,17 @@ export default function AdminTopbar({ title = 'Dashboard Monitoring' }) {
           {darkMode ? <Sun className="w-4 h-4 text-gold" /> : <Moon className="w-4 h-4 text-obsidian" />}
         </button>
 
-        {/* Live Session Timer Pill */}
-        {remainingSec !== null && (
-          <div
-            title="Sisa waktu sesi login sebelum logout otomatis"
-            className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-mono font-bold border transition-colors ${
-              isExpiringSoon
-                ? 'bg-amber-500/10 border-amber-500/40 text-amber-600 dark:text-amber-400'
-                : 'bg-gray-100 dark:bg-obsidian-surface border-gray-200 dark:border-obsidian-border text-gray-700 dark:text-gray-300'
-            }`}
-          >
-            <Clock className={`w-3.5 h-3.5 ${isExpiringSoon ? 'text-amber-500 animate-pulse' : 'text-oxblood dark:text-gold'}`} />
-            <span>{formatCountdown(remainingSec)}</span>
-          </div>
-        )}
+        {/* Real-time Live Clock (Jam Digital Waktu Asli WIB) */}
+        <div
+          title={`Waktu Sistem Saat Ini (WIB): ${currentRealTime.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${remainingSec !== null ? ` • Sisa Sesi: ${formatCountdown(remainingSec)}` : ''}`}
+          className="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-mono font-bold border bg-gray-100 dark:bg-obsidian-surface border-gray-200 dark:border-obsidian-border text-gray-800 dark:text-gray-200 shadow-sm"
+        >
+          <Clock className="w-3.5 h-3.5 text-gold animate-pulse shrink-0" />
+          <span className="tracking-wider">{formatLiveClock(currentRealTime)}</span>
+          <span className="text-[9px] font-sans font-extrabold px-1.5 py-0.5 rounded bg-gold/15 text-gold border border-gold/30">
+            WIB
+          </span>
+        </div>
 
         {/* Divider */}
         <div className="hidden sm:block h-6 w-px bg-gray-200 dark:bg-obsidian-border mx-0.5"></div>

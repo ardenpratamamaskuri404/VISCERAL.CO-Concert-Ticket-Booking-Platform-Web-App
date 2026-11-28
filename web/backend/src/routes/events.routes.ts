@@ -33,7 +33,20 @@ async function processEventCategories(event: any) {
     
     // For seating events, we fetch all reserved/sold seats and map them
     let seats = [];
-    if (event.isSeated) {
+    const isCatStanding = (() => {
+      const n = (cat.name || '').toLowerCase();
+      return (
+        n.includes('standing') ||
+        n.includes('festival') ||
+        n.includes('general') ||
+        n.includes('presale') ||
+        n.includes('pass') ||
+        n.includes('ga') ||
+        n.includes('bebas')
+      );
+    })();
+
+    if (event.isSeated && !isCatStanding) {
       const dbSeats = await prisma.seat.findMany({
         where: { categoryId: cat.id }
       });
@@ -229,15 +242,28 @@ eventsRoutes.post('/', authMiddleware, async (c) => {
 
     if (newEvent.isSeated) {
       for (const cat of newEvent.ticketCategories) {
-        const seatsData = [];
-        for (let i = 1; i <= cat.totalSeats; i++) {
-          seatsData.push({
-            id: `seat-${cat.id}-${i}`,
-            categoryId: cat.id,
-            seatNumber: `S-${i}`
-          });
+        const catNameLower = (cat.name || '').toLowerCase();
+        const isStanding =
+          catNameLower.includes('standing') ||
+          catNameLower.includes('festival') ||
+          catNameLower.includes('general') ||
+          catNameLower.includes('presale') ||
+          catNameLower.includes('pass') ||
+          catNameLower.includes('ga') ||
+          catNameLower.includes('bebas');
+
+        // Hanya buat baris kursi fisik untuk kategori yang memang berkursi (Seated)
+        if (!isStanding) {
+          const seatsData = [];
+          for (let i = 1; i <= cat.totalSeats; i++) {
+            seatsData.push({
+              id: `seat-${cat.id}-${i}`,
+              categoryId: cat.id,
+              seatNumber: `S-${i}`
+            });
+          }
+          await prisma.seat.createMany({ data: seatsData });
         }
-        await prisma.seat.createMany({ data: seatsData });
       }
     }
 
@@ -345,7 +371,86 @@ eventsRoutes.put('/:id', authMiddleware, async (c) => {
       }
     });
 
-    const mappedEvent = await processEventCategories(updatedEvent);
+    if (body['categories'] !== undefined) {
+      try {
+        const rawCategories = typeof body['categories'] === 'string'
+          ? JSON.parse(body['categories'] as string)
+          : body['categories'];
+        if (Array.isArray(rawCategories)) {
+          const existingCats = await prisma.ticketCategory.findMany({ where: { eventId: id } });
+          const incomingIds = new Set(rawCategories.filter((c: any) => c.id).map((c: any) => c.id));
+
+          // 1. Remove deleted categories if no tickets sold
+          for (const exCat of existingCats) {
+            if (!incomingIds.has(exCat.id)) {
+              const sold = await prisma.ticket.count({ where: { categoryId: exCat.id } });
+              if (sold === 0) {
+                await prisma.ticketCategory.delete({ where: { id: exCat.id } }).catch(() => {});
+              }
+            }
+          }
+
+          // 2. Update existing or create new categories
+          for (const cat of rawCategories) {
+            const isStanding = cat.seatingType === 'STANDING' ||
+              (cat.name?.toLowerCase().includes('fest') || cat.name?.toLowerCase().includes('stand') || cat.name?.toLowerCase().includes('general') || cat.name?.toLowerCase().includes('ga') || cat.name?.toLowerCase().includes('bebas'));
+
+            if (cat.id) {
+              await prisma.ticketCategory.update({
+                where: { id: cat.id },
+                data: {
+                  name: cat.name,
+                  price: Number(cat.price) || 0,
+                  totalSeats: Number(cat.totalSeats) || 0,
+                  earlyBirdPrice: cat.earlyBirdPrice ? Number(cat.earlyBirdPrice) : null,
+                  earlyBirdStartDate: cat.earlyBirdStartDate ? new Date(cat.earlyBirdStartDate) : null,
+                  earlyBirdEndDate: cat.earlyBirdEndDate ? new Date(cat.earlyBirdEndDate) : null,
+                }
+              }).catch(() => {});
+            } else if (cat.name) {
+              const createdCat = await prisma.ticketCategory.create({
+                data: {
+                  eventId: id,
+                  name: cat.name,
+                  price: Number(cat.price) || 0,
+                  totalSeats: Number(cat.totalSeats) || 0,
+                  earlyBirdPrice: cat.earlyBirdPrice ? Number(cat.earlyBirdPrice) : null,
+                  earlyBirdStartDate: cat.earlyBirdStartDate ? new Date(cat.earlyBirdStartDate) : null,
+                  earlyBirdEndDate: cat.earlyBirdEndDate ? new Date(cat.earlyBirdEndDate) : null,
+                }
+              });
+
+              const effectiveIsSeated = hasIsSeated ? isSeatedVal : updatedEvent.isSeated;
+              if (effectiveIsSeated && !isStanding) {
+                const seatCount = Math.min(Number(cat.totalSeats) || 0, 500);
+                const seatsData = Array.from({ length: seatCount }, (_, i) => ({
+                  categoryId: createdCat.id,
+                  seatNumber: `S-${i + 1}`,
+                  status: 'AVAILABLE' as const,
+                }));
+                if (seatsData.length > 0) {
+                  await prisma.seat.createMany({ data: seatsData, skipDuplicates: true });
+                }
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Error updating ticket categories in PUT /events/:id', err);
+      }
+    }
+
+    const refreshedEvent = await prisma.event.findUnique({
+      where: { id },
+      include: {
+        ticketCategories: true,
+        artists: {
+          include: { artist: true }
+        }
+      }
+    });
+
+    const mappedEvent = await processEventCategories(refreshedEvent || updatedEvent);
 
     await prisma.auditLog.create({
       data: {
