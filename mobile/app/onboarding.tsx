@@ -1,12 +1,10 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { View, Text, Dimensions, FlatList, TouchableOpacity, Image } from 'react-native';
+import { View, Text, useWindowDimensions, FlatList, TouchableOpacity, Image } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors } from '../src/constants/theme';
 import GoldButton from '../src/components/GoldButton';
 import VisceralLogo from '../src/components/VisceralLogo';
-
-const { width } = Dimensions.get('window');
 
 const slides = [
   {
@@ -28,6 +26,7 @@ const slides = [
 
 export default function OnboardingScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const flatListRef = useRef<FlatList>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -54,7 +53,9 @@ export default function OnboardingScreen() {
 
   const handleNext = async () => {
     if (currentIndex < slides.length - 1) {
-      flatListRef.current?.scrollToIndex({ index: currentIndex + 1 });
+      const nextIndex = currentIndex + 1;
+      flatListRef.current?.scrollToIndex({ index: nextIndex, animated: true });
+      setCurrentIndex(nextIndex);
     } else {
       await AsyncStorage.setItem('visceral_onboarded', 'true');
       router.replace('/(auth)/register');
@@ -83,6 +84,17 @@ export default function OnboardingScreen() {
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
+        getItemLayout={(_, index) => ({
+          length: width,
+          offset: width * index,
+          index,
+        })}
+        onScrollToIndexFailed={(info) => {
+          flatListRef.current?.scrollToOffset({
+            offset: info.index * width,
+            animated: true,
+          });
+        }}
         onMomentumScrollEnd={(e) => {
           const index = Math.round(e.nativeEvent.contentOffset.x / width);
           setCurrentIndex(index);

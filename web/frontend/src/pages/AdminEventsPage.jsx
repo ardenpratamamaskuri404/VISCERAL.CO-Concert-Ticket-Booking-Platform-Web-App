@@ -24,7 +24,7 @@ export default function AdminEventsPage() {
   const [selectedArtistIds, setSelectedArtistIds] = useState([]);
 
   const [categories, setCategories] = useState([
-    { name: 'FESTIVAL', price: 500000, totalSeats: 200, earlyBirdPrice: '', earlyBirdStartDate: '', earlyBirdEndDate: '' }
+    { name: 'FESTIVAL', price: 500000, totalSeats: 200, seatingType: 'STANDING', earlyBirdPrice: '', earlyBirdStartDate: '', earlyBirdEndDate: '' }
   ]);
 
   const toggleArtistSelection = (artistId) => {
@@ -42,7 +42,7 @@ export default function AdminEventsPage() {
     setBannerFile(null);
     setSelectedArtistIds([]);
     setSelectedEvent(null);
-    setCategories([{ name: 'FESTIVAL', price: 500000, totalSeats: 200, earlyBirdPrice: '', earlyBirdStartDate: '', earlyBirdEndDate: '' }]);
+    setCategories([{ name: 'FESTIVAL', price: 500000, totalSeats: 200, seatingType: 'STANDING', earlyBirdPrice: '', earlyBirdStartDate: '', earlyBirdEndDate: '' }]);
   };
 
   const handleOpenCreateModal = () => {
@@ -57,7 +57,7 @@ export default function AdminEventsPage() {
   };
 
   const addCategory = () => {
-    setCategories([...categories, { name: '', price: '', totalSeats: '', earlyBirdPrice: '', earlyBirdStartDate: '', earlyBirdEndDate: '' }]);
+    setCategories([...categories, { name: '', price: '', totalSeats: '', seatingType: 'SEATED', earlyBirdPrice: '', earlyBirdStartDate: '', earlyBirdEndDate: '' }]);
   };
 
   const removeCategory = (index) => {
@@ -74,6 +74,7 @@ export default function AdminEventsPage() {
       name: cat.name,
       price: Number(cat.price) || 0,
       totalSeats: Number(cat.totalSeats) || 0,
+      seatingType: cat.seatingType || (cat.name?.toLowerCase().includes('fest') || cat.name?.toLowerCase().includes('stand') ? 'STANDING' : 'SEATED'),
       earlyBirdPrice: cat.earlyBirdPrice ? Number(cat.earlyBirdPrice) : null,
       earlyBirdStartDate: cat.earlyBirdStartDate ? cat.earlyBirdStartDate : null,
       earlyBirdEndDate: cat.earlyBirdEndDate ? cat.earlyBirdEndDate : null,
@@ -111,6 +112,23 @@ export default function AdminEventsPage() {
     setIsSeated(ev.isSeated ?? true);
     setSelectedArtistIds(ev.artists?.map((ea) => ea.artistId) || []);
     setBannerFile(null);
+
+    // Muat kategori tiket yang ada untuk diedit
+    if (ev.ticketCategories && ev.ticketCategories.length > 0) {
+      setCategories(ev.ticketCategories.map(cat => ({
+        id: cat.id,
+        name: cat.name,
+        price: cat.price,
+        totalSeats: cat.totalSeats,
+        seatingType: cat.name?.toLowerCase().includes('fest') || cat.name?.toLowerCase().includes('stand') || cat.name?.toLowerCase().includes('general') || cat.name?.toLowerCase().includes('ga') || cat.name?.toLowerCase().includes('bebas') ? 'STANDING' : 'SEATED',
+        earlyBirdPrice: cat.earlyBirdPrice || '',
+        earlyBirdStartDate: cat.earlyBirdStartDate ? new Date(new Date(cat.earlyBirdStartDate).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '',
+        earlyBirdEndDate: cat.earlyBirdEndDate ? new Date(new Date(cat.earlyBirdEndDate).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '',
+      })));
+    } else {
+      setCategories([{ name: 'FESTIVAL', price: 500000, totalSeats: 200, seatingType: 'STANDING', earlyBirdPrice: '', earlyBirdStartDate: '', earlyBirdEndDate: '' }]);
+    }
+
     setEditModalOpen(true);
   };
 
@@ -127,6 +145,20 @@ export default function AdminEventsPage() {
       formData.append('isSeated', String(isSeated));
     }
     formData.append('artistIds', JSON.stringify(selectedArtistIds));
+
+    if (categories && categories.length > 0) {
+      const formattedCategories = categories.map(cat => ({
+        id: cat.id || undefined,
+        name: cat.name,
+        price: Number(cat.price) || 0,
+        totalSeats: Number(cat.totalSeats) || 0,
+        seatingType: cat.seatingType || (cat.name?.toLowerCase().includes('fest') || cat.name?.toLowerCase().includes('stand') ? 'STANDING' : 'SEATED'),
+        earlyBirdPrice: cat.earlyBirdPrice ? Number(cat.earlyBirdPrice) : null,
+        earlyBirdStartDate: cat.earlyBirdStartDate ? cat.earlyBirdStartDate : null,
+        earlyBirdEndDate: cat.earlyBirdEndDate ? cat.earlyBirdEndDate : null,
+      }));
+      formData.append('categories', JSON.stringify(formattedCategories));
+    }
     
     if (bannerFile) {
       formData.append('bannerFile', bannerFile);
@@ -183,6 +215,7 @@ export default function AdminEventsPage() {
         canConfigureSeating={isSuperAdmin}
         description={description} setDescription={setDescription}
         bannerFile={bannerFile} setBannerFile={setBannerFile}
+        currentBannerUrl={null}
         categories={categories} setCategories={setCategories}
         artistsList={artists}
         selectedArtistIds={selectedArtistIds}
@@ -204,10 +237,14 @@ export default function AdminEventsPage() {
         canConfigureSeating={isSuperAdmin}
         description={description} setDescription={setDescription}
         bannerFile={bannerFile} setBannerFile={setBannerFile}
+        currentBannerUrl={selectedEvent?.bannerUrl || selectedEvent?.banner_url}
         categories={categories} setCategories={setCategories}
         artistsList={artists}
         selectedArtistIds={selectedArtistIds}
         toggleArtistSelection={toggleArtistSelection}
+        handleCategoryChange={handleCategoryChange}
+        addCategory={addCategory}
+        removeCategory={removeCategory}
         handleSubmit={handleUpdateEvent}
       />
     </div>
