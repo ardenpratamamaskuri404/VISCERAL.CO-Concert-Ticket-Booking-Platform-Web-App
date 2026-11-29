@@ -54,6 +54,8 @@ export interface Event {
   title: string;
   description: string;
   venueName: string;
+  latitude?: number | null;
+  longitude?: number | null;
   eventDate: string;
   bannerUrl?: string;
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
@@ -89,6 +91,8 @@ export interface Order {
   eventId?: string;
   eventTitle: string;
   venueName?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   eventDate?: string;
   tickets: TicketInfo[];
 }

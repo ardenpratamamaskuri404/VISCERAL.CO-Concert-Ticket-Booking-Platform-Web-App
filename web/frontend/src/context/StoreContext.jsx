@@ -4,17 +4,21 @@ import { io } from 'socket.io-client';
 
 const StoreContext = createContext(null);
 
-const getTokenExpiryMs = (token) => {
+const getTokenPayload = (token) => {
   if (!token || typeof token !== 'string') return null;
   try {
     const parts = token.split('.');
     if (parts.length !== 3) return null;
     const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const payload = JSON.parse(atob(base64));
-    return typeof payload.exp === 'number' ? payload.exp * 1000 : null;
+    return JSON.parse(atob(base64));
   } catch {
     return null;
   }
+};
+
+const getTokenExpiryMs = (token) => {
+  const payload = getTokenPayload(token);
+  return payload && typeof payload.exp === 'number' ? payload.exp * 1000 : null;
 };
 
 export const StoreProvider = ({ children }) => {
@@ -316,6 +320,27 @@ export const StoreProvider = ({ children }) => {
       fetchNotifications();
     });
 
+    socket.on('session_updated', (data) => {
+      if (data?.userId && currentUserRef.current?.id === data.userId) {
+        const localToken = localStorage.getItem('visceral_token');
+        const payload = getTokenPayload(localToken);
+        if (!data.activeSessionId || (payload?.sid && payload.sid !== data.activeSessionId)) {
+          const msg =
+            data.activeSessionId
+              ? 'Sesi akun Anda telah berakhir karena login baru di sesi lain. Silakan login kembali.'
+              : 'Sesi login Anda telah diakhiri.';
+          localStorage.removeItem('visceral_user');
+          localStorage.removeItem('visceral_token');
+          localStorage.removeItem('visceral_token_exp');
+          sessionStorage.setItem('visceral_session_expired_msg', msg);
+          window.dispatchEvent(new CustomEvent('visceral:session-expired', { detail: { message: msg } }));
+          if (window.location.pathname !== '/login') {
+            window.location.href = '/login?expired=1';
+          }
+        }
+      }
+    });
+
     return () => {
       socket.disconnect();
     };
@@ -360,7 +385,17 @@ export const StoreProvider = ({ children }) => {
     }
   };
 
-  const logoutUser = useCallback(() => {
+  const logoutUser = useCallback((notifyServer = true) => {
+    const activeToken = localStorage.getItem('visceral_token');
+    if (notifyServer && activeToken) {
+      api
+        .post(
+          '/auth/logout',
+          {},
+          { headers: { Authorization: `Bearer ${activeToken}` } }
+        )
+        .catch(() => {});
+    }
     setCurrentUser(null);
     setSessionExpiresAt(null);
     localStorage.removeItem('visceral_user');
@@ -380,7 +415,7 @@ export const StoreProvider = ({ children }) => {
     };
 
     const onSessionExpiredEvent = (e) => {
-      logoutUser();
+      logoutUser(false);
       if (e?.detail?.message) {
         sessionStorage.setItem('visceral_session_expired_msg', e.detail.message);
       }
@@ -443,10 +478,20 @@ export const StoreProvider = ({ children }) => {
     };
   }, [currentUser, logoutUser]);
 
-  const performLogout = () => {
+  const performLogout = async () => {
     setIsLoggingOut(true);
+    const activeToken = localStorage.getItem('visceral_token');
+    if (activeToken) {
+      await api
+        .post(
+          '/auth/logout',
+          {},
+          { headers: { Authorization: `Bearer ${activeToken}` } }
+        )
+        .catch(() => {});
+    }
     setTimeout(() => {
-      logoutUser();
+      logoutUser(false);
       window.location.href = '/landing';
     }, 1500);
   };

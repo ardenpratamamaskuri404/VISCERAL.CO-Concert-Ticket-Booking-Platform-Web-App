@@ -37,10 +37,16 @@ export default function TicketDetailScreen() {
       }
     };
 
+    const handleEventUpdated = () => {
+      fetchTicket();
+    };
+
     socket.on('ticket_scanned', handleTicketScanned);
+    socket.on('events_updated', handleEventUpdated);
 
     return () => {
       socket.off('ticket_scanned', handleTicketScanned);
+      socket.off('events_updated', handleEventUpdated);
     };
   }, [id]);
 
@@ -119,10 +125,9 @@ export default function TicketDetailScreen() {
   const { order } = ticket;
   const date = dayjs(order.eventDate);
 
-  // Mock coordinates for the venue
   const venueRegion = {
-    latitude: -6.1245,
-    longitude: 106.8500, // JIS coordinates roughly
+    latitude: typeof order.latitude === 'number' ? order.latitude : -6.200000,
+    longitude: typeof order.longitude === 'number' ? order.longitude : 106.816666,
     latitudeDelta: 0.01,
     longitudeDelta: 0.01,
   };
@@ -251,6 +256,7 @@ export default function TicketDetailScreen() {
             </TouchableOpacity>
           </View>
           <MapView
+            key={`ticket-${venueRegion.latitude}-${venueRegion.longitude}`}
             style={{ flex: 1 }}
             provider={PROVIDER_GOOGLE}
             initialRegion={venueRegion}

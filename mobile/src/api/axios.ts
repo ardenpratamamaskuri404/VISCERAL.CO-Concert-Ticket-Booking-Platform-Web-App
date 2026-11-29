@@ -23,6 +23,7 @@ const api = axios.create({
   timeout: 10000,
   headers: {
     'ngrok-skip-browser-warning': 'true',
+    'X-Client-Platform': 'MOBILE',
   },
 });
 

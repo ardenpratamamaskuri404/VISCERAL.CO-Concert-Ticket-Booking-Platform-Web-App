@@ -50,6 +50,8 @@ ticketsRoutes.get('/:id', authMiddleware, async (c) => {
         customerName: ticket.order.customer.fullName,
         eventTitle: ticket.category.event.title,
         venueName: ticket.category.event.venueName,
+        latitude: ticket.category.event.latitude ?? null,
+        longitude: ticket.category.event.longitude ?? null,
         eventDate: ticket.category.event.eventDate
       }
     };

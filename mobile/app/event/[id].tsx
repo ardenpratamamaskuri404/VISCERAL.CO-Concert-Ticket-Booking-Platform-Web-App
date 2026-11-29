@@ -30,7 +30,15 @@ export default function EventDetailScreen() {
   const isStandingCat = (catName: string) => {
     if (!catName) return false;
     const n = catName.toLowerCase();
-    return n.includes('standing') || n.includes('festival') || n.includes('general') || n.includes('presale') || n.includes('pass') || n.includes('ga');
+    return (
+      n.includes('standing') ||
+      n.includes('festival') ||
+      n.includes('general') ||
+      n.includes('presale') ||
+      n.includes('pass') ||
+      n.includes('ga') ||
+      n.includes('bebas')
+    );
   };
 
   useEffect(() => {
@@ -110,10 +118,9 @@ export default function EventDetailScreen() {
   const date = dayjs(event.eventDate);
   const isSalesClosed = event.salesClosed || event.categories?.every((c) => c.isSalesClosed);
 
-  // Mock coordinates for the venue (Jakarta)
   const venueRegion = {
-    latitude: -6.200000,
-    longitude: 106.816666,
+    latitude: typeof event.latitude === 'number' ? event.latitude : -6.200000,
+    longitude: typeof event.longitude === 'number' ? event.longitude : 106.816666,
     latitudeDelta: 0.01,
     longitudeDelta: 0.01,
   };
@@ -220,6 +227,7 @@ export default function EventDetailScreen() {
                 style={{ height: 150, width: '100%', position: 'relative' }}
               >
                 <MapView
+                  key={`mini-${venueRegion.latitude}-${venueRegion.longitude}`}
                   style={{ flex: 1 }}
                   provider={PROVIDER_GOOGLE}
                   initialRegion={venueRegion}
@@ -378,6 +386,7 @@ export default function EventDetailScreen() {
             </TouchableOpacity>
           </View>
           <MapView
+            key={`full-${venueRegion.latitude}-${venueRegion.longitude}`}
             style={{ flex: 1 }}
             provider={PROVIDER_GOOGLE}
             initialRegion={venueRegion}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo, useMemo } from 'react';
 import { View, Text, Image, TouchableOpacity, Dimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors, Shadows } from '../constants/theme';
@@ -8,6 +8,7 @@ import { getAssetUrl } from '../api/config';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = width * 0.85;
+const GRID_CARD_WIDTH = (width - 48 - 12) / 2;
 
 interface EventCardProps {
   event: Event;
@@ -17,27 +18,30 @@ interface EventCardProps {
 
 const getImageUrl = (url?: string) => getAssetUrl(url, 'events');
 
-export default function EventCard({ event, onPress, variant = 'featured' }: EventCardProps) {
-  const eventDate = new Date(event.eventDate);
-  const formattedDate = eventDate.toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-  const formattedTime = eventDate
-    .toLocaleTimeString('id-ID', {
-      timeZone: 'Asia/Jakarta',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    })
-    .replace('.', ':');
+function EventCard({ event, onPress, variant = 'featured' }: EventCardProps) {
+  const formattedDate = useMemo(() => {
+    return new Date(event.eventDate).toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  }, [event.eventDate]);
 
-  const lowestPrice = event.categories?.length
-    ? Math.min(...event.categories.map((c) => Number(c.price)))
-    : 0;
+  const lowestPrice = useMemo(() => {
+    return event.categories?.length
+      ? Math.min(...event.categories.map((c) => Number(c.price)))
+      : 0;
+  }, [event.categories]);
 
-  const isSalesClosed = event.salesClosed || event.categories?.every((c) => c.isSalesClosed);
+  const totalAvailableSeats = useMemo(() => {
+    return event.categories?.reduce((sum, c) => sum + (c.availableSeats || 0), 0) || 0;
+  }, [event.categories]);
+
+  const isSalesClosed = useMemo(() => {
+    return event.salesClosed || event.categories?.every((c) => c.isSalesClosed);
+  }, [event.salesClosed, event.categories]);
+
+  const bannerUri = useMemo(() => getImageUrl(event.bannerUrl), [event.bannerUrl]);
 
   if (variant === 'grid') {
     return (
@@ -51,17 +55,18 @@ export default function EventCard({ event, onPress, variant = 'featured' }: Even
             overflow: 'hidden',
             borderWidth: 1,
             borderColor: Colors.darkBorder,
-            width: (width - 48 - 12) / 2,
+            width: GRID_CARD_WIDTH,
           },
           Shadows.card,
         ]}
       >
         <Image
           source={
-            getImageUrl(event.bannerUrl)
-              ? { uri: getImageUrl(event.bannerUrl)! }
+            bannerUri
+              ? { uri: bannerUri }
               : require('../../assets/icon.png')
           }
+          fadeDuration={0}
           style={{ width: '100%', height: 100, backgroundColor: Colors.darkSurface }}
           resizeMode="cover"
         />
@@ -118,10 +123,11 @@ export default function EventCard({ event, onPress, variant = 'featured' }: Even
     >
       <Image
         source={
-          getImageUrl(event.bannerUrl)
-            ? { uri: getImageUrl(event.bannerUrl)! }
+          bannerUri
+            ? { uri: bannerUri }
             : require('../../assets/icon.png')
         }
+        fadeDuration={0}
         style={{ width: '100%', height: 180, backgroundColor: Colors.darkSurface }}
         resizeMode="cover"
       />
@@ -192,7 +198,7 @@ export default function EventCard({ event, onPress, variant = 'featured' }: Even
             }}
           >
             <Text style={{ color: Colors.gold, fontSize: 10, fontWeight: '800' }}>
-              {event.categories?.reduce((sum, c) => sum + (c.availableSeats || 0), 0)} kursi
+              {totalAvailableSeats} kursi
             </Text>
           </View>
         </View>
@@ -200,3 +206,5 @@ export default function EventCard({ event, onPress, variant = 'featured' }: Even
     </TouchableOpacity>
   );
 }
+
+export default memo(EventCard);

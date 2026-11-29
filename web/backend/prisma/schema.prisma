@@ -59,9 +59,12 @@ model User {
   phoneNumber   String?   @map("phone_number")
   avatarUrl     String?   @map("avatar_url")
   phoneVerified Boolean   @default(false) @map("phone_verified")
-  otpCodeHash   String?   @map("otp_code_hash")
-  otpExpiresAt  DateTime? @map("otp_expires_at")
-  role          Role      @default(CUSTOMER)
+  otpCodeHash            String?   @map("otp_code_hash")
+  otpExpiresAt           DateTime? @map("otp_expires_at")
+  activeSessionId        String?   @map("active_session_id")
+  activePlatform         String?   @map("active_platform")
+  activeSessionExpiresAt DateTime? @map("active_session_expires_at")
+  role                   Role      @default(CUSTOMER)
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
@@ -81,6 +84,8 @@ model Event {
   title       String
   description String      @db.Text
   venueName   String      @map("venue_name")
+  latitude    Float?      @map("latitude")
+  longitude   Float?      @map("longitude")
   eventDate   DateTime    @map("event_date")
   bannerUrl   String?     @map("banner_url")
   status      EventStatus @default(DRAFT)

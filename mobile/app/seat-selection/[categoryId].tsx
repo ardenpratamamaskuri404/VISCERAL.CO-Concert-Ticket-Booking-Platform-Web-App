@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Dimensions, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useCallback, useMemo, memo } from 'react';
+import { View, Text, ScrollView, FlatList, TouchableOpacity, Dimensions, ActivityIndicator, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Colors } from '../../src/constants/theme';
 import GoldButton from '../../src/components/GoldButton';
@@ -8,6 +8,57 @@ import api from '../../src/api/axios';
 import { getSocket } from '../../src/api/socket';
 
 const { width } = Dimensions.get('window');
+const NUM_COLUMNS = 4;
+const SEAT_SIZE = (width - 48 - (NUM_COLUMNS - 1) * 12) / NUM_COLUMNS;
+
+const SeatCell = memo(function SeatCell({
+  seatNumber,
+  status,
+  isSelected,
+  onToggle,
+}: {
+  seatNumber: string;
+  status: string;
+  isSelected: boolean;
+  onToggle: (seatNumber: string, status: string) => void;
+}) {
+  const isAvailable = status === 'AVAILABLE';
+
+  let bgColor = Colors.darkSurface;
+  let borderColor = Colors.darkBorder;
+  let textColor = Colors.white;
+
+  if (isSelected) {
+    bgColor = Colors.gold;
+    borderColor = Colors.gold;
+    textColor = Colors.obsidian;
+  } else if (!isAvailable) {
+    bgColor = 'rgba(255,0,0,0.1)';
+    borderColor = 'rgba(255,0,0,0.3)';
+    textColor = 'rgba(255,255,255,0.3)';
+  }
+
+  return (
+    <TouchableOpacity
+      onPress={() => onToggle(seatNumber, status)}
+      activeOpacity={isAvailable ? 0.7 : 1}
+      style={{
+        width: SEAT_SIZE,
+        height: SEAT_SIZE,
+        backgroundColor: bgColor,
+        borderRadius: 12,
+        borderWidth: 1.5,
+        borderColor,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Text style={{ color: textColor, fontWeight: '800', fontSize: 14 }}>
+        {seatNumber.replace('S-', '')}
+      </Text>
+    </TouchableOpacity>
+  );
+});
 
 export default function SeatSelectionScreen() {
   const { categoryId, eventId, eventTitle, eventDate, venueName } = useLocalSearchParams();
@@ -24,7 +75,15 @@ export default function SeatSelectionScreen() {
 
   const isStandingCat = (name: string) => {
     const n = name.toLowerCase();
-    return n.includes('standing') || n.includes('festival') || n.includes('general') || n.includes('presale') || n.includes('pass') || n.includes('ga');
+    return (
+      n.includes('standing') ||
+      n.includes('festival') ||
+      n.includes('general') ||
+      n.includes('presale') ||
+      n.includes('pass') ||
+      n.includes('ga') ||
+      n.includes('bebas')
+    );
   };
 
   const requiresSeat = isSeatedEvent && !isStandingCat(categoryName);
@@ -73,19 +132,33 @@ export default function SeatSelectionScreen() {
     };
   }, [fetchSeats]);
 
-  const handleSeatToggle = (seatNumber: string, status: string) => {
+  const handleSeatToggle = useCallback((seatNumber: string, status: string) => {
     if (status !== 'AVAILABLE') return;
 
-    if (selectedSeats.includes(seatNumber)) {
-      setSelectedSeats(selectedSeats.filter(s => s !== seatNumber));
-    } else {
-      if (selectedSeats.length >= 5) {
-        // Just ignore if > 5
-        return;
+    setSelectedSeats((prev) => {
+      if (prev.includes(seatNumber)) {
+        return prev.filter((s) => s !== seatNumber);
       }
-      setSelectedSeats([...selectedSeats, seatNumber]);
-    }
-  };
+      if (prev.length >= 5) {
+        return prev;
+      }
+      return [...prev, seatNumber];
+    });
+  }, []);
+
+  const selectedSeatSet = useMemo(() => new Set(selectedSeats), [selectedSeats]);
+
+  const renderSeatItem = useCallback(
+    ({ item }: { item: any }) => (
+      <SeatCell
+        seatNumber={item.seatNumber}
+        status={item.status}
+        isSelected={selectedSeatSet.has(item.seatNumber)}
+        onToggle={handleSeatToggle}
+      />
+    ),
+    [selectedSeatSet, handleSeatToggle]
+  );
 
   const handleProceed = () => {
     if (requiresSeat) {
@@ -120,11 +193,6 @@ export default function SeatSelectionScreen() {
     );
   }
 
-  // Group seats conceptually if we wanted rows, but let's just make a simple grid.
-  // Generate rows of 4 or 6 for a stadium look.
-  const numColumns = 4;
-  const SEAT_SIZE = (width - 48 - (numColumns - 1) * 12) / numColumns;
-
   return (
     <View style={{ flex: 1, backgroundColor: Colors.obsidian }}>
       {/* Header */}
@@ -140,76 +208,50 @@ export default function SeatSelectionScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 150 }}>
-        
-        {/* Stage Graphic */}
-        <View style={{ width: '100%', height: 60, backgroundColor: Colors.darkCard, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 40, borderWidth: 2, borderColor: Colors.gold }}>
-          <Text style={{ color: Colors.gold, fontWeight: '900', letterSpacing: 8 }}>PANGGUNG</Text>
-        </View>
+      {requiresSeat ? (
+        <FlatList
+          data={seats}
+          numColumns={NUM_COLUMNS}
+          keyExtractor={(item) => item.id || item.seatNumber}
+          renderItem={renderSeatItem}
+          columnWrapperStyle={{ gap: 12, justifyContent: 'center', marginBottom: 12 }}
+          contentContainerStyle={{ padding: 24, paddingBottom: 150 }}
+          ListHeaderComponent={
+            <View>
+              {/* Stage Graphic */}
+              <View style={{ width: '100%', height: 60, backgroundColor: Colors.darkCard, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 40, borderWidth: 2, borderColor: Colors.gold }}>
+                <Text style={{ color: Colors.gold, fontWeight: '900', letterSpacing: 8 }}>PANGGUNG</Text>
+              </View>
 
-        {requiresSeat ? (
-          <>
-            {/* Seat Legend */}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 32, paddingHorizontal: 16 }}>
-              <View style={{ alignItems: 'center', gap: 8 }}>
-                <View style={{ width: 24, height: 24, borderRadius: 8, backgroundColor: Colors.darkSurface, borderWidth: 1, borderColor: Colors.darkBorder }} />
-                <Text style={{ color: Colors.textMuted, fontSize: 12 }}>Tersedia</Text>
-              </View>
-              <View style={{ alignItems: 'center', gap: 8 }}>
-                <View style={{ width: 24, height: 24, borderRadius: 8, backgroundColor: Colors.gold }} />
-                <Text style={{ color: Colors.white, fontSize: 12 }}>Dipilih</Text>
-              </View>
-              <View style={{ alignItems: 'center', gap: 8 }}>
-                <View style={{ width: 24, height: 24, borderRadius: 8, backgroundColor: 'rgba(255, 0, 0, 0.2)', borderWidth: 1, borderColor: Colors.oxblood }} />
-                <Text style={{ color: Colors.textMuted, fontSize: 12 }}>Terjual</Text>
+              {/* Seat Legend */}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 32, paddingHorizontal: 16 }}>
+                <View style={{ alignItems: 'center', gap: 8 }}>
+                  <View style={{ width: 24, height: 24, borderRadius: 8, backgroundColor: Colors.darkSurface, borderWidth: 1, borderColor: Colors.darkBorder }} />
+                  <Text style={{ color: Colors.textMuted, fontSize: 12 }}>Tersedia</Text>
+                </View>
+                <View style={{ alignItems: 'center', gap: 8 }}>
+                  <View style={{ width: 24, height: 24, borderRadius: 8, backgroundColor: Colors.gold }} />
+                  <Text style={{ color: Colors.white, fontSize: 12 }}>Dipilih</Text>
+                </View>
+                <View style={{ alignItems: 'center', gap: 8 }}>
+                  <View style={{ width: 24, height: 24, borderRadius: 8, backgroundColor: 'rgba(255, 0, 0, 0.2)', borderWidth: 1, borderColor: Colors.oxblood }} />
+                  <Text style={{ color: Colors.textMuted, fontSize: 12 }}>Terjual</Text>
+                </View>
               </View>
             </View>
+          }
+          initialNumToRender={36}
+          maxToRenderPerBatch={36}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
+        />
+      ) : (
+        <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 150 }}>
+          {/* Stage Graphic */}
+          <View style={{ width: '100%', height: 60, backgroundColor: Colors.darkCard, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 40, borderWidth: 2, borderColor: Colors.gold }}>
+            <Text style={{ color: Colors.gold, fontWeight: '900', letterSpacing: 8 }}>PANGGUNG</Text>
+          </View>
 
-            {/* Seat Grid */}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'center' }}>
-              {seats.map((seat) => {
-                const isSelected = selectedSeats.includes(seat.seatNumber);
-                const isAvailable = seat.status === 'AVAILABLE';
-
-                let bgColor = Colors.darkSurface;
-                let borderColor = Colors.darkBorder;
-                let textColor = Colors.white;
-
-                if (isSelected) {
-                  bgColor = Colors.gold;
-                  borderColor = Colors.gold;
-                  textColor = Colors.obsidian;
-                } else if (!isAvailable) {
-                  bgColor = 'rgba(255,0,0,0.1)';
-                  borderColor = 'rgba(255,0,0,0.3)';
-                  textColor = 'rgba(255,255,255,0.3)';
-                }
-
-                return (
-                  <TouchableOpacity
-                    key={seat.id || seat.seatNumber}
-                    onPress={() => handleSeatToggle(seat.seatNumber, seat.status)}
-                    activeOpacity={isAvailable ? 0.7 : 1}
-                    style={{
-                      width: SEAT_SIZE,
-                      height: SEAT_SIZE,
-                      backgroundColor: bgColor,
-                      borderRadius: 12,
-                      borderWidth: 1.5,
-                      borderColor: borderColor,
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}
-                  >
-                    <Text style={{ color: textColor, fontWeight: '800', fontSize: 14 }}>
-                      {seat.seatNumber.replace('S-', '')}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </>
-        ) : (
           <View style={{ gap: 24 }}>
             {/* Standing Area Box matching Web */}
             <View style={{
@@ -259,9 +301,8 @@ export default function SeatSelectionScreen() {
               </View>
             </View>
           </View>
-        )}
-
-      </ScrollView>
+        </ScrollView>
+      )}
 
       {/* Sticky Bottom Bar */}
       <View style={{ 

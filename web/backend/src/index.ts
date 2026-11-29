@@ -27,7 +27,7 @@ const app = new Hono();
 app.use('*', logger());
 app.use('*', cors({
   origin: (origin) => origin || '*',
-  allowHeaders: ['Content-Type', 'Authorization', 'ngrok-skip-browser-warning'],
+  allowHeaders: ['Content-Type', 'Authorization', 'ngrok-skip-browser-warning', 'X-Client-Platform'],
   allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   exposeHeaders: ['Content-Length'],
   maxAge: 600,
