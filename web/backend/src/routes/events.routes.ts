@@ -7,8 +7,16 @@ import { authMiddleware } from '../middlewares/auth.middleware';
 
 const eventsRoutes = new Hono<{ Variables: { user: any } }>();
 
+function parseCoordinate(raw: unknown, min: number, max: number): number | null | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === null || String(raw).trim() === '') return null;
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < min || num > max) return undefined;
+  return num;
+}
+
 // Helper to calculate available quota and Early Bird validity
-async function processEventCategories(event: any) {
+async function processEventCategories(event: any, includeSeats = true) {
   const now = new Date();
   
   const categories = await Promise.all(event.ticketCategories.map(async (cat: any) => {
@@ -31,8 +39,8 @@ async function processEventCategories(event: any) {
     let availableSeats = cat.totalSeats - (activeCount + pendingCount);
     if (availableSeats < 0) availableSeats = 0;
     
-    // For seating events, we fetch all reserved/sold seats and map them
-    let seats = [];
+    // For seating events, we fetch all reserved/sold seats and map them (skipped in summary mode)
+    let seats: any[] = [];
     const isCatStanding = (() => {
       const n = (cat.name || '').toLowerCase();
       return (
@@ -46,7 +54,7 @@ async function processEventCategories(event: any) {
       );
     })();
 
-    if (event.isSeated && !isCatStanding) {
+    if (includeSeats && event.isSeated && !isCatStanding) {
       const dbSeats = await prisma.seat.findMany({
         where: { categoryId: cat.id }
       });
@@ -73,9 +81,17 @@ async function processEventCategories(event: any) {
       ...cat,
       availableSeats,
       isSalesClosed,
-      seats // Empty for standing
+      seats // Empty for standing or summary mode
     };
   }));
+
+  if (!includeSeats) {
+    const { ticketCategories: _omit, ...eventWithoutDup } = event;
+    return {
+      ...eventWithoutDup,
+      categories
+    };
+  }
 
   return {
     ...event,
@@ -86,6 +102,7 @@ async function processEventCategories(event: any) {
 // GET all events
 eventsRoutes.get('/', async (c) => {
   try {
+    const isSummary = c.req.query('summary') === '1' || c.req.query('includeSeats') === 'false';
     const events = await prisma.event.findMany({
       include: {
         ticketCategories: true,
@@ -100,7 +117,9 @@ eventsRoutes.get('/', async (c) => {
       }
     });
     
-    const mappedEvents = await Promise.all(events.map(processEventCategories));
+    const mappedEvents = await Promise.all(
+      events.map((ev) => processEventCategories(ev, !isSummary))
+    );
 
     return c.json({ data: mappedEvents });
   } catch (error) {
@@ -151,6 +170,8 @@ eventsRoutes.post('/', authMiddleware, async (c) => {
     const body = await c.req.parseBody();
     const title = body['title'] as string;
     const venueName = body['venueName'] as string;
+    const latitude = parseCoordinate(body['latitude'], -90, 90);
+    const longitude = parseCoordinate(body['longitude'], -180, 180);
     const description = body['description'] as string;
     const eventDate = body['eventDate'] as string;
     const isSeated = body['isSeated'] === 'true' || String(body['isSeated']) === 'true';
@@ -203,6 +224,8 @@ eventsRoutes.post('/', authMiddleware, async (c) => {
         id: newEventId,
         title,
         venueName,
+        latitude: latitude ?? null,
+        longitude: longitude ?? null,
         description,
         eventDate: new Date(eventDate),
         bannerUrl: bannerUrl,
@@ -301,6 +324,8 @@ eventsRoutes.put('/:id', authMiddleware, async (c) => {
     
     const title = body['title'] as string;
     const venueName = body['venueName'] as string;
+    const latitude = parseCoordinate(body['latitude'], -90, 90);
+    const longitude = parseCoordinate(body['longitude'], -180, 180);
     const description = body['description'] as string;
     const eventDateStr = body['eventDate'] as string;
     const bannerFile = body['bannerFile'] as File;
@@ -358,6 +383,8 @@ eventsRoutes.put('/:id', authMiddleware, async (c) => {
       data: {
         ...(title && { title }),
         ...(venueName && { venueName }),
+        ...(latitude !== undefined && { latitude }),
+        ...(longitude !== undefined && { longitude }),
         ...(description && { description }),
         ...(eventDateStr && { eventDate: new Date(eventDateStr) }),
         ...(hasIsSeated && { isSeated: isSeatedVal }),

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Image, Music, Trash2, Armchair, Users, Info, Star, Sparkles, Check } from 'lucide-react';
 import { getImageUrl } from '../utils/image';
+import LocationPickerMap from './LocationPickerMap';
 
 export default function AdminEventModal({
   isOpen,
@@ -8,6 +9,8 @@ export default function AdminEventModal({
   isEditMode,
   title, setTitle,
   venue, setVenue,
+  latitude, setLatitude,
+  longitude, setLongitude,
   eventDate, setEventDate,
   isSeated = true, setIsSeated,
   canConfigureSeating = false,
@@ -86,6 +89,17 @@ export default function AdminEventModal({
               />
             </div>
           </div>
+
+          {setLatitude && setLongitude && (
+            <LocationPickerMap
+              venue={venue}
+              setVenue={setVenue}
+              latitude={latitude}
+              setLatitude={setLatitude}
+              longitude={longitude}
+              setLongitude={setLongitude}
+            />
+          )}
 
           {canConfigureSeating && setIsSeated && (
             <div>

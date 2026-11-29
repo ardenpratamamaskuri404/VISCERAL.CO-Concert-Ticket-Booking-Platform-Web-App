@@ -123,6 +123,7 @@ export default function OtpPage() {
       const response = await api.post('/auth/verify-login-otp', {
         email,
         otp: code,
+        platform: 'WEB',
       });
 
       const { user, token, expiresAt, expiresInHours } = response.data;
@@ -161,7 +162,7 @@ export default function OtpPage() {
     setError('');
 
     try {
-      const response = await api.post('/auth/resend-login-otp', { email, password });
+      const response = await api.post('/auth/resend-login-otp', { email, password, platform: 'WEB' });
       const nextSeconds = response.data.otpExpiresInSeconds || 300;
       setOtpRemaining(nextSeconds);
       setResendCooldown(60);

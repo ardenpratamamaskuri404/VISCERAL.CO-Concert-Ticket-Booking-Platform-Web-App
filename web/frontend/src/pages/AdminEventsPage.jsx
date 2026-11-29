@@ -17,6 +17,8 @@ export default function AdminEventsPage() {
   // Form states for Event creation
   const [title, setTitle] = useState('');
   const [venue, setVenue] = useState('');
+  const [latitude, setLatitude] = useState('-6.200000');
+  const [longitude, setLongitude] = useState('106.816666');
   const [description, setDescription] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [isSeated, setIsSeated] = useState(true);
@@ -36,6 +38,8 @@ export default function AdminEventsPage() {
   const resetForm = () => {
     setTitle('');
     setVenue('');
+    setLatitude('-6.200000');
+    setLongitude('106.816666');
     setDescription('');
     setEventDate('');
     setIsSeated(true);
@@ -83,6 +87,8 @@ export default function AdminEventsPage() {
     const formData = new FormData();
     formData.append('title', title);
     formData.append('venueName', venue);
+    if (latitude !== '') formData.append('latitude', String(latitude));
+    if (longitude !== '') formData.append('longitude', String(longitude));
     formData.append('description', description || 'Konser spektakuler');
     formData.append('eventDate', eventDate || new Date().toISOString());
     formData.append('isSeated', isSuperAdmin ? String(isSeated) : 'true');
@@ -105,6 +111,8 @@ export default function AdminEventsPage() {
     setSelectedEvent(ev);
     setTitle(ev.title);
     setVenue(ev.venueName);
+    setLatitude(ev.latitude != null ? String(ev.latitude) : '-6.200000');
+    setLongitude(ev.longitude != null ? String(ev.longitude) : '106.816666');
     setDescription(ev.description || '');
     const dt = new Date(ev.eventDate);
     const localIso = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -139,6 +147,8 @@ export default function AdminEventsPage() {
     const formData = new FormData();
     formData.append('title', title);
     formData.append('venueName', venue);
+    formData.append('latitude', String(latitude ?? ''));
+    formData.append('longitude', String(longitude ?? ''));
     formData.append('description', description);
     formData.append('eventDate', eventDate || new Date().toISOString());
     if (isSuperAdmin) {
@@ -210,6 +220,8 @@ export default function AdminEventsPage() {
         isEditMode={false}
         title={title} setTitle={setTitle}
         venue={venue} setVenue={setVenue}
+        latitude={latitude} setLatitude={setLatitude}
+        longitude={longitude} setLongitude={setLongitude}
         eventDate={eventDate} setEventDate={setEventDate}
         isSeated={isSeated} setIsSeated={setIsSeated}
         canConfigureSeating={isSuperAdmin}
@@ -232,6 +244,8 @@ export default function AdminEventsPage() {
         isEditMode={true}
         title={title} setTitle={setTitle}
         venue={venue} setVenue={setVenue}
+        latitude={latitude} setLatitude={setLatitude}
+        longitude={longitude} setLongitude={setLongitude}
         eventDate={eventDate} setEventDate={setEventDate}
         isSeated={isSeated} setIsSeated={setIsSeated}
         canConfigureSeating={isSuperAdmin}

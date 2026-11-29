@@ -47,6 +47,8 @@ ordersRoutes.get('/', authMiddleware, async (c) => {
       let eventTitle = 'Unknown Event';
       let eventId = null;
       let venueName = '';
+      let latitude: number | null = null;
+      let longitude: number | null = null;
       let eventDate = '';
 
       if (ord.tickets.length > 0 && ord.tickets[0].category && ord.tickets[0].category.event) {
@@ -54,6 +56,8 @@ ordersRoutes.get('/', authMiddleware, async (c) => {
         eventTitle = event.title;
         eventId = event.id;
         venueName = event.venueName;
+        latitude = event.latitude ?? null;
+        longitude = event.longitude ?? null;
         eventDate = event.eventDate.toISOString();
       }
 
@@ -65,6 +69,8 @@ ordersRoutes.get('/', authMiddleware, async (c) => {
         eventId,
         eventTitle,
         venueName,
+        latitude,
+        longitude,
         eventDate,
         tickets: ord.tickets.map(t => ({
           id: t.id,

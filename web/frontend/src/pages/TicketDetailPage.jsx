@@ -7,6 +7,7 @@ import { MapPin, Calendar, Clock, ShieldCheck, Ticket, ArrowLeft, Download } fro
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import logoSvg from '../assets/logo.svg';
 import { formatWibTime } from '../utils/date';
+import { venuePinIcon } from '../utils/mapIcon';
 
 export default function TicketDetailPage() {
   const { ticketId } = useParams();
@@ -142,31 +143,40 @@ export default function TicketDetailPage() {
             </div>
 
             {/* Venue Location Map */}
-            <div className="pt-4 border-t border-obsidian-border">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-gold mb-3 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5" /> Peta Navigasi Venue Konser
-              </h4>
-              <div className="h-48 w-full rounded-2xl overflow-hidden border border-obsidian-border">
-                <MapContainer
-                  center={[event.latitude || -6.2088, event.longitude || 106.8456]}
-                  zoom={14}
-                  scrollWheelZoom={false}
-                  className="h-full w-full"
-                >
-                  <TileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                  />
-                  <Marker position={[event.latitude || -6.2088, event.longitude || 106.8456]}>
-                    <Popup>
-                      <div className="text-xs font-bold">
-                        {event.venueName}
-                      </div>
-                    </Popup>
-                  </Marker>
-                </MapContainer>
-              </div>
-            </div>
+            {(() => {
+              const rawLat = orderFound?.latitude ?? event?.latitude;
+              const rawLng = orderFound?.longitude ?? event?.longitude;
+              const lat = Number.isFinite(Number(rawLat)) && rawLat !== null ? Number(rawLat) : -6.200000;
+              const lng = Number.isFinite(Number(rawLng)) && rawLng !== null ? Number(rawLng) : 106.816666;
+              return (
+                <div className="pt-4 border-t border-obsidian-border">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-gold mb-3 flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5" /> Peta Navigasi Venue Konser ({orderFound?.venueName || event?.venueName})
+                  </h4>
+                  <div className="h-48 w-full rounded-2xl overflow-hidden border border-obsidian-border">
+                    <MapContainer
+                      key={`${lat}-${lng}`}
+                      center={[lat, lng]}
+                      zoom={15}
+                      scrollWheelZoom={false}
+                      className="h-full w-full"
+                    >
+                      <TileLayer
+                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                      />
+                      <Marker position={[lat, lng]} icon={venuePinIcon}>
+                        <Popup>
+                          <div className="text-xs font-bold">
+                            {orderFound?.venueName || event?.venueName}
+                          </div>
+                        </Popup>
+                      </Marker>
+                    </MapContainer>
+                  </div>
+                </div>
+              );
+            })()}
 
           </div>
 

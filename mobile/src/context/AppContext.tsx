@@ -59,7 +59,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
   const fetchEvents = useCallback(async () => {
     try {
-      const res = await api.get('/events');
+      const res = await api.get('/events?summary=1');
       if (res.data?.data) {
         setEvents(res.data.data);
       }
@@ -129,9 +129,15 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
     const socket = connectSocket();
 
+    let eventsDebounce: ReturnType<typeof setTimeout> | null = null;
     const onConnect = () => setSocketConnected(true);
     const onDisconnect = () => setSocketConnected(false);
-    const onEventsUpdated = () => fetchEvents();
+    const onEventsUpdated = () => {
+      if (eventsDebounce) clearTimeout(eventsDebounce);
+      eventsDebounce = setTimeout(() => {
+        fetchEvents();
+      }, 200);
+    };
     const onArtistsUpdated = () => fetchArtists();
     const onOrdersUpdated = () => fetchOrders();
     const onOrderPaid = () => {
@@ -152,6 +158,14 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
             updateUser(res.data.user);
           }
         }).catch(() => {});
+      }
+    };
+    const onSessionUpdated = (data: { userId?: string }) => {
+      const user = currentUserRef.current;
+      if (user && data?.userId === user.id) {
+        api.get('/auth/session').catch(() => {
+          // 401 ditangani oleh unauthorized handler di axios interceptor
+        });
       }
     };
     const onNewChatMessage = (msg: ChatMessage) => {
@@ -175,6 +189,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     socket.on('new_notification', onNewNotification);
     socket.on('new_chat_message', onNewChatMessage);
     socket.on('users_updated', onUsersUpdated);
+    socket.on('session_updated', onSessionUpdated);
 
     return () => {
       socket.off('connect', onConnect);
@@ -188,6 +203,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       socket.off('new_notification', onNewNotification);
       socket.off('new_chat_message', onNewChatMessage);
       socket.off('users_updated', onUsersUpdated);
+      socket.off('session_updated', onSessionUpdated);
       disconnectSocket();
     };
   }, [fetchEvents, fetchArtists, fetchOrders, fetchNotifications, updateUser]);

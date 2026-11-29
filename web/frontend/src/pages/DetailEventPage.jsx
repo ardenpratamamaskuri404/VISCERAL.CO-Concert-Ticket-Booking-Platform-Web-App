@@ -3,10 +3,11 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
-import { MapPin, Calendar, Clock, Sparkles, ShieldAlert, X, ShieldCheck, ChevronRight, Ticket, ArrowLeft, Flame, Users, Armchair } from 'lucide-react';
+import { MapPin, Calendar, Clock, Sparkles, ShieldAlert, X, ShieldCheck, ChevronRight, Ticket, ArrowLeft, Flame, Users, Armchair, ExternalLink } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import { getImageUrl } from '../utils/image';
 import { formatWibTime } from '../utils/date';
+import { venuePinIcon } from '../utils/mapIcon';
 
 export default function DetailEventPage() {
   const { id } = useParams();
@@ -157,32 +158,53 @@ export default function DetailEventPage() {
           </div>
 
           {/* Venue Location Map (Leaflet.js) */}
-          <div>
-            <h3 className="text-lg font-bold mb-3 border-b border-gray-200 dark:border-obsidian-border pb-2 flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-gold" />
-              Lokasi Venue Konser (Peta Interactive)
-            </h3>
-            <div className="h-64 w-full rounded-3xl overflow-hidden border border-gray-200 dark:border-obsidian-border shadow-md">
-              <MapContainer
-                center={[-6.200000, 106.816666]} // Default to Jakarta
-                zoom={14}
-                scrollWheelZoom={false}
-                className="h-full w-full"
-              >
-                <TileLayer
-                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                />
-                <Marker position={[-6.200000, 106.816666]}>
-                  <Popup>
-                    <div className="text-xs font-bold">
-                      {event.title} <br /> {event.venueName}
-                    </div>
-                  </Popup>
-                </Marker>
-              </MapContainer>
-            </div>
-          </div>
+          {(() => {
+            const eventLat = Number.isFinite(Number(event.latitude)) && event.latitude !== null ? Number(event.latitude) : -6.200000;
+            const eventLng = Number.isFinite(Number(event.longitude)) && event.longitude !== null ? Number(event.longitude) : 106.816666;
+            const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${eventLat},${eventLng}`;
+            return (
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3 border-b border-gray-200 dark:border-obsidian-border pb-2">
+                  <h3 className="text-lg font-bold flex items-center gap-2">
+                    <MapPin className="w-4 h-4 text-gold" />
+                    Lokasi Venue Konser ({event.venueName})
+                  </h3>
+                  <a
+                    href={gmapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-gold hover:underline"
+                  >
+                    Buka di Google Maps <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+                <div className="h-64 w-full rounded-3xl overflow-hidden border border-gray-200 dark:border-obsidian-border shadow-md">
+                  <MapContainer
+                    key={`${event.id}-${eventLat}-${eventLng}`}
+                    center={[eventLat, eventLng]}
+                    zoom={15}
+                    scrollWheelZoom={false}
+                    className="h-full w-full"
+                  >
+                    <TileLayer
+                      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                    />
+                    <Marker position={[eventLat, eventLng]} icon={venuePinIcon}>
+                      <Popup>
+                        <div className="text-xs font-bold">
+                          {event.title} <br /> {event.venueName}
+                        </div>
+                      </Popup>
+                    </Marker>
+                  </MapContainer>
+                </div>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-2 font-mono">
+                  Koordinat: {eventLat.toFixed(6)}, {eventLng.toFixed(6)}
+                </p>
+              </div>
+            );
+          })()}
 
         </div>
 

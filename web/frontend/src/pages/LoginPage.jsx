@@ -39,7 +39,7 @@ export default function LoginPage() {
     setExpiredNotice('');
 
     try {
-      const response = await api.post('/auth/login', { email: email.trim(), password });
+      const response = await api.post('/auth/login', { email: email.trim(), password, platform: 'WEB' });
 
       if (response.data.requiresOtp) {
         const targetEmail = response.data.email || email.trim();

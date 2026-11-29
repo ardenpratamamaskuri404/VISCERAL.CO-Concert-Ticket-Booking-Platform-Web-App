@@ -117,8 +117,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setSessionExpiredMessage(null);
   }, []);
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (notifyServer = true) => {
     try {
+      const activeToken = await getStoredToken();
+      if (notifyServer && activeToken) {
+        await api
+          .post(
+            '/auth/logout',
+            {},
+            { headers: { Authorization: `Bearer ${activeToken}` } }
+          )
+          .catch(() => {});
+      }
       await deleteStoredToken();
       await AsyncStorage.removeItem('visceral_user');
     } catch (e) {
@@ -130,8 +140,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const forceExpireLogout = useCallback(
-    async (msg?: string) => {
-      await logout();
+    async (msg?: string, notifyServer = false) => {
+      await logout(notifyServer);
       setSessionExpiredMessage(msg || 'Batas waktu sesi login Anda telah berakhir. Silakan login kembali.');
     },
     [logout]
@@ -140,7 +150,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // Register 401 handler from axios interceptor
   useEffect(() => {
     registerUnauthorizedHandler((msg) => {
-      forceExpireLogout(msg);
+      forceExpireLogout(msg, false);
     });
     return () => registerUnauthorizedHandler(null);
   }, [forceExpireLogout]);
@@ -197,7 +207,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (nextState === 'active') {
         const currentExp = getTokenExpiryMs(token);
         if (!currentExp || Date.now() >= currentExp) {
-          forceExpireLogout('Batas waktu sesi login Anda telah berakhir. Silakan login kembali.');
+          forceExpireLogout('Batas waktu sesi login Anda telah berakhir. Silakan login kembali.', true);
+        } else {
+          api.get('/auth/session').catch(() => {
+            // 401 ditangani oleh unauthorized handler jika sesi direvoke di server
+          });
         }
       }
     });
@@ -220,7 +234,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const login = async (email: string, password: string): Promise<LoginResult> => {
     try {
-      const res = await api.post('/auth/login', { email: email.trim(), password });
+      const res = await api.post('/auth/login', { email: email.trim(), password, platform: 'MOBILE' });
 
       if (res.data?.requiresOtp) {
         return {
@@ -246,6 +260,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const res = await api.post('/auth/verify-login-otp', {
         email: email.trim(),
         otp: otp.trim(),
+        platform: 'MOBILE',
       });
       const { token: newToken, user, expiresAt, expiresInHours } = res.data;
       await persistSession(newToken, user, expiresAt);
@@ -261,6 +276,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const res = await api.post('/auth/resend-login-otp', {
         email: email.trim(),
         password,
+        platform: 'MOBILE',
       });
       return {
         success: true,

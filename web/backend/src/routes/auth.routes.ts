@@ -1,10 +1,17 @@
 import { Hono } from 'hono';
+import jwt from 'jsonwebtoken';
 import { prisma } from '../config/db';
 import { io } from '../index';
 import bcrypt from 'bcryptjs';
 import { sendOtpEmail } from '../services/email.service';
 import { authMiddleware } from '../middlewares/auth.middleware';
-import { OTP_EXPIRY_MINUTES, signSessionToken } from '../config/session';
+import {
+  ClientPlatform,
+  OTP_EXPIRY_MINUTES,
+  getJwtSecret,
+  resolveClientPlatform,
+  signSessionToken,
+} from '../config/session';
 import {
   getClientIp,
   getLoginLockoutRemainingSeconds,
@@ -13,6 +20,20 @@ import {
 } from '../utils/loginRateLimit';
 
 const authRoutes = new Hono<{ Variables: { user: any } }>();
+
+function getCrossPlatformConflictMessage(
+  user: { activeSessionId?: string | null; activePlatform?: string | null; activeSessionExpiresAt?: Date | null },
+  requestPlatform: ClientPlatform
+): string | null {
+  if (!user.activeSessionId || !user.activeSessionExpiresAt) return null;
+  if (new Date(user.activeSessionExpiresAt) <= new Date()) return null;
+  if (user.activePlatform && user.activePlatform !== requestPlatform) {
+    const activeLabel = user.activePlatform === 'MOBILE' ? 'Aplikasi Mobile' : 'Website';
+    const targetLabel = requestPlatform === 'MOBILE' ? 'Aplikasi Mobile' : 'Website';
+    return `Akun ini sedang aktif login di ${activeLabel}. Silakan logout dari ${activeLabel} terlebih dahulu sebelum masuk melalui ${targetLabel}.`;
+  }
+  return null;
+}
 
 // Helper generate & kirim OTP Login via Mailpit SMTP
 async function generateAndSendLoginOtp(user: { id: string; email: string; fullName: string }) {
@@ -77,10 +98,16 @@ authRoutes.post('/register', async (c) => {
   }
 });
 
-// LOGIN STEP 1 — Validasi Email & Password, lalu kirim OTP 6 Digit ke Email
+// LOGIN STEP 1 — Validasi Email & Password, cek bentrok sesi lintas platform, lalu kirim OTP 6 Digit
 authRoutes.post('/login', async (c) => {
   try {
-    const { email, password } = await c.req.json();
+    const body = await c.req.json();
+    const { email, password, platform: bodyPlatform } = body;
+    const requestPlatform = resolveClientPlatform(
+      c.req.header('x-client-platform'),
+      bodyPlatform,
+      c.req.header('user-agent')
+    );
 
     if (!email || !password) {
       return c.json({ error: 'Email dan Password wajib diisi!' }, 400);
@@ -132,11 +159,24 @@ authRoutes.post('/login', async (c) => {
       return c.json({ error: 'Email atau password salah!' }, 401);
     }
 
+    const conflictMessage = getCrossPlatformConflictMessage(user, requestPlatform);
+    if (conflictMessage) {
+      return c.json(
+        {
+          error: conflictMessage,
+          code: 'CONCURRENT_SESSION_PLATFORM',
+          activePlatform: user.activePlatform,
+        },
+        409
+      );
+    }
+
     const { expiresInSeconds } = await generateAndSendLoginOtp(user);
 
     return c.json({
       requiresOtp: true,
       email: user.email,
+      platform: requestPlatform,
       otpExpiresInSeconds: expiresInSeconds,
       message: `Kode OTP 6 digit telah dikirim ke ${user.email}. Berlaku selama ${OTP_EXPIRY_MINUTES} menit.`
     });
@@ -146,10 +186,16 @@ authRoutes.post('/login', async (c) => {
   }
 });
 
-// LOGIN STEP 2 — Verifikasi OTP 6 Digit & Terbitkan Token Sesi Terbatas Waktu
+// LOGIN STEP 2 — Verifikasi OTP 6 Digit & Terbitkan Token Sesi Tunggal Terbatas Waktu
 authRoutes.post('/verify-login-otp', async (c) => {
   try {
-    const { email, otp } = await c.req.json();
+    const body = await c.req.json();
+    const { email, otp, platform: bodyPlatform } = body;
+    const requestPlatform = resolveClientPlatform(
+      c.req.header('x-client-platform'),
+      bodyPlatform,
+      c.req.header('user-agent')
+    );
 
     if (!email || !otp) {
       return c.json({ error: 'Email dan kode OTP wajib diisi!' }, 400);
@@ -191,14 +237,42 @@ authRoutes.post('/verify-login-otp', async (c) => {
       return c.json({ error: 'Kode OTP tidak sesuai. Periksa kembali inbox email Anda.' }, 401);
     }
 
-    // Reset rate limit & hapus OTP setelah berhasil dipakai (one-time use)
+    const conflictMessage = getCrossPlatformConflictMessage(user, requestPlatform);
+    if (conflictMessage) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { otpCodeHash: null, otpExpiresAt: null },
+      });
+      return c.json(
+        {
+          error: conflictMessage,
+          code: 'CONCURRENT_SESSION_PLATFORM',
+          activePlatform: user.activePlatform,
+        },
+        409
+      );
+    }
+
+    // Reset rate limit, hapus OTP, dan kunci sesi tunggal pada platform aktif
     clearLoginAttempts(clientIp, normalizedEmail);
+    const session = signSessionToken({ id: user.id, role: user.role }, requestPlatform);
+
     await prisma.user.update({
       where: { id: user.id },
-      data: { otpCodeHash: null, otpExpiresAt: null },
+      data: {
+        otpCodeHash: null,
+        otpExpiresAt: null,
+        activeSessionId: session.sessionId,
+        activePlatform: requestPlatform,
+        activeSessionExpiresAt: new Date(session.expiresAt),
+      },
     });
 
-    const session = signSessionToken({ id: user.id, role: user.role });
+    io.emit('session_updated', {
+      userId: user.id,
+      activeSessionId: session.sessionId,
+      activePlatform: requestPlatform,
+    });
 
     if (user.role === 'ADMIN' || user.role === 'SUPERADMIN') {
       await prisma.auditLog.create({
@@ -209,6 +283,8 @@ authRoutes.post('/verify-login-otp', async (c) => {
           metadata: {
             email: user.email,
             role: user.role,
+            platform: requestPlatform,
+            sessionId: session.sessionId,
             expiresAt: session.expiresAt,
             expiresInHours: session.expiresInHours,
           },
@@ -218,8 +294,10 @@ authRoutes.post('/verify-login-otp', async (c) => {
     }
 
     return c.json({
-      message: `Login berhasil. Sesi aktif selama ${session.expiresInHours} jam.`,
+      message: `Login berhasil di ${requestPlatform === 'MOBILE' ? 'Mobile' : 'Web'}. Sesi aktif selama ${session.expiresInHours} jam.`,
       token: session.token,
+      platform: requestPlatform,
+      sessionId: session.sessionId,
       expiresAt: session.expiresAt,
       expiresInSeconds: session.expiresInSeconds,
       expiresInHours: session.expiresInHours,
@@ -241,7 +319,14 @@ authRoutes.post('/verify-login-otp', async (c) => {
 // RESEND LOGIN OTP (memerlukan email & password valid agar tidak disalahgunakan untuk spam)
 authRoutes.post('/resend-login-otp', async (c) => {
   try {
-    const { email, password } = await c.req.json();
+    const body = await c.req.json();
+    const { email, password, platform: bodyPlatform } = body;
+    const requestPlatform = resolveClientPlatform(
+      c.req.header('x-client-platform'),
+      bodyPlatform,
+      c.req.header('user-agent')
+    );
+
     if (!email || !password) {
       return c.json({ error: 'Email dan Password wajib disertakan untuk kirim ulang OTP.' }, 400);
     }
@@ -269,6 +354,18 @@ authRoutes.post('/resend-login-otp', async (c) => {
       return c.json({ error: 'Kredensial tidak valid.' }, 401);
     }
 
+    const conflictMessage = getCrossPlatformConflictMessage(user, requestPlatform);
+    if (conflictMessage) {
+      return c.json(
+        {
+          error: conflictMessage,
+          code: 'CONCURRENT_SESSION_PLATFORM',
+          activePlatform: user.activePlatform,
+        },
+        409
+      );
+    }
+
     const { expiresInSeconds } = await generateAndSendLoginOtp(user);
 
     return c.json({
@@ -283,6 +380,49 @@ authRoutes.post('/resend-login-otp', async (c) => {
   }
 });
 
+// LOGOUT — Lepas kunci sesi aktif akun agar bisa login kembali di Web atau Mobile
+authRoutes.post('/logout', async (c) => {
+  try {
+    const authHeader = c.req.header('Authorization');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.split(' ')[1];
+      try {
+        const decoded = jwt.verify(token, getJwtSecret(), { ignoreExpiration: true }) as {
+          id?: string;
+          sid?: string;
+        };
+        if (decoded?.id) {
+          const existing = await prisma.user.findUnique({
+            where: { id: decoded.id },
+            select: { activeSessionId: true },
+          });
+          if (existing && (!decoded.sid || existing.activeSessionId === decoded.sid)) {
+            await prisma.user.update({
+              where: { id: decoded.id },
+              data: {
+                activeSessionId: null,
+                activePlatform: null,
+                activeSessionExpiresAt: null,
+              },
+            });
+            io.emit('session_updated', {
+              userId: decoded.id,
+              activeSessionId: null,
+              activePlatform: null,
+            });
+          }
+        }
+      } catch {
+        // Token rusak tetap return sukses agar client bisa membersihkan storage lokal
+      }
+    }
+    return c.json({ success: true, message: 'Logout berhasil. Sesi aktif telah dilepas.' });
+  } catch (error: any) {
+    console.error('Logout Error:', error);
+    return c.json({ error: 'Gagal melakukan logout' }, 500);
+  }
+});
+
 // VERIFIKASI SESI AKTIF (Protected oleh authMiddleware)
 authRoutes.get('/session', authMiddleware, async (c) => {
   const user = c.get('user');
@@ -291,6 +431,8 @@ authRoutes.get('/session', authMiddleware, async (c) => {
 
   return c.json({
     valid: true,
+    platform: user.platform,
+    sessionId: user.sid,
     expiresAt: new Date(expMs).toISOString(),
     remainingSeconds,
     user: {
