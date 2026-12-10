@@ -1,15 +1,12 @@
 import React, { memo, useMemo } from 'react';
-import { View, Text, Image, TouchableOpacity, Dimensions } from 'react-native';
+import { View, Text, Image, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Colors, Shadows } from '../constants/theme';
+import { Colors, Shadows, getThemeColors } from '../constants/theme';
 import { Event } from '../types';
 import { Ionicons } from '@expo/vector-icons';
 import { getAssetUrl } from '../api/config';
+import { useApp } from '../context/AppContext';
 import { isEventExpired, isEventSalesClosed } from '../utils/eventStatus';
-
-const { width } = Dimensions.get('window');
-const CARD_WIDTH = width * 0.85;
-const GRID_CARD_WIDTH = (width - 48 - 12) / 2;
 
 interface EventCardProps {
   event: Event;
@@ -20,6 +17,11 @@ interface EventCardProps {
 const getImageUrl = (url?: string) => getAssetUrl(url, 'events');
 
 function EventCard({ event, onPress, variant = 'featured' }: EventCardProps) {
+  const { width } = useWindowDimensions();
+  const { darkMode } = useApp();
+  const theme = getThemeColors(darkMode);
+  const cardWidth = Math.min(width * 0.84, 340);
+  const gridCardWidth = (width - 32 - 12) / 2;
   const formattedDate = useMemo(() => {
     return new Date(event.eventDate).toLocaleDateString('id-ID', {
       day: 'numeric',
@@ -53,12 +55,12 @@ function EventCard({ event, onPress, variant = 'featured' }: EventCardProps) {
         activeOpacity={0.85}
         style={[
           {
-            backgroundColor: Colors.darkCard,
-            borderRadius: 20,
+            backgroundColor: theme.card,
+            borderRadius: 18,
             overflow: 'hidden',
             borderWidth: 1,
-            borderColor: Colors.darkBorder,
-            width: GRID_CARD_WIDTH,
+            borderColor: theme.border,
+            width: gridCardWidth,
           },
           Shadows.card,
         ]}
@@ -70,7 +72,7 @@ function EventCard({ event, onPress, variant = 'featured' }: EventCardProps) {
               : require('../../assets/icon.png')
           }
           fadeDuration={0}
-          style={{ width: '100%', height: 100, backgroundColor: Colors.darkSurface }}
+          style={{ width: '100%', height: 108, backgroundColor: theme.surface }}
           resizeMode="cover"
         />
         {isSalesClosed && (
@@ -93,14 +95,14 @@ function EventCard({ event, onPress, variant = 'featured' }: EventCardProps) {
         <View style={{ padding: 12 }}>
           <Text
             numberOfLines={2}
-            style={{ color: Colors.darkText, fontWeight: '800', fontSize: 12, marginBottom: 4 }}
+            style={{ color: theme.text, fontWeight: '800', fontSize: 13, lineHeight: 17, marginBottom: 4 }}
           >
             {event.title}
           </Text>
-          <Text style={{ color: Colors.textMuted, fontSize: 10, marginBottom: 6 }}>
+          <Text numberOfLines={1} style={{ color: theme.textMuted, fontSize: 11, marginBottom: 6 }}>
             {formattedDate}
           </Text>
-          <Text style={{ color: Colors.gold, fontWeight: '900', fontSize: 12 }}>
+          <Text numberOfLines={1} style={{ color: Colors.gold, fontWeight: '900', fontSize: 13 }}>
             Rp {lowestPrice.toLocaleString('id-ID')}
           </Text>
         </View>
@@ -115,10 +117,10 @@ function EventCard({ event, onPress, variant = 'featured' }: EventCardProps) {
       activeOpacity={0.9}
       style={[
         {
-          width: CARD_WIDTH,
-          borderRadius: 24,
+          width: cardWidth,
+          borderRadius: 22,
           overflow: 'hidden',
-          marginRight: 16,
+          marginRight: 14,
           backgroundColor: Colors.darkCard,
           borderWidth: 1,
           borderColor: Colors.darkBorder,
@@ -133,7 +135,7 @@ function EventCard({ event, onPress, variant = 'featured' }: EventCardProps) {
             : require('../../assets/icon.png')
         }
         fadeDuration={0}
-        style={{ width: '100%', height: 180, backgroundColor: Colors.darkSurface }}
+        style={{ width: '100%', height: 184, backgroundColor: Colors.darkSurface }}
         resizeMode="cover"
       />
       <LinearGradient
@@ -143,7 +145,7 @@ function EventCard({ event, onPress, variant = 'featured' }: EventCardProps) {
           bottom: 0,
           left: 0,
           right: 0,
-          height: 140,
+          height: 142,
           justifyContent: 'flex-end',
           padding: 16,
         }}
@@ -152,7 +154,7 @@ function EventCard({ event, onPress, variant = 'featured' }: EventCardProps) {
           <View
             style={{
               position: 'absolute',
-              top: -40,
+              top: -32,
               right: 16,
               backgroundColor: Colors.oxblood,
               paddingHorizontal: 10,
@@ -167,18 +169,18 @@ function EventCard({ event, onPress, variant = 'featured' }: EventCardProps) {
         )}
         <Text
           numberOfLines={2}
-          style={{ color: '#fff', fontWeight: '900', fontSize: 18, marginBottom: 4 }}
+          style={{ color: '#fff', fontWeight: '900', fontSize: 17, marginBottom: 6 }}
         >
           {event.title}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}>
             <Ionicons name="calendar-outline" size={12} color={Colors.gold} />
-            <Text style={{ color: Colors.textMuted, fontSize: 11 }}>{formattedDate}</Text>
+            <Text style={{ color: '#D4CFC9', fontSize: 11 }}>{formattedDate}</Text>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1, minWidth: 0 }}>
             <Ionicons name="location-outline" size={12} color={Colors.gold} />
-            <Text numberOfLines={1} style={{ color: Colors.textMuted, fontSize: 11, maxWidth: 120 }}>
+            <Text numberOfLines={1} style={{ color: '#D4CFC9', fontSize: 11, flex: 1 }}>
               {event.venueName}
             </Text>
           </View>
@@ -188,18 +190,20 @@ function EventCard({ event, onPress, variant = 'featured' }: EventCardProps) {
             flexDirection: 'row',
             justifyContent: 'space-between',
             alignItems: 'center',
+            gap: 8,
             marginTop: 8,
           }}
         >
-          <Text style={{ color: Colors.gold, fontWeight: '900', fontSize: 15 }}>
+          <Text numberOfLines={1} style={{ color: Colors.gold, fontWeight: '900', fontSize: 15, flex: 1 }}>
             Mulai Rp {lowestPrice.toLocaleString('id-ID')}
           </Text>
           <View
             style={{
-              backgroundColor: 'rgba(200,155,60,0.15)',
-              paddingHorizontal: 12,
+              backgroundColor: 'rgba(200,155,60,0.18)',
+              paddingHorizontal: 10,
               paddingVertical: 4,
               borderRadius: 10,
+              flexShrink: 0,
             }}
           >
             <Text style={{ color: Colors.gold, fontSize: 10, fontWeight: '800' }}>

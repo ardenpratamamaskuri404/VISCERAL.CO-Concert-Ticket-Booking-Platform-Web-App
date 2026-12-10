@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Image, Modal } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, getThemeColors } from '../../src/constants/theme';
 import { useAuth } from '../../src/context/AuthContext';
 import { useApp } from '../../src/context/AppContext';
@@ -10,6 +11,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { currentUser, logout } = useAuth();
   const { darkMode } = useApp();
   const theme = getThemeColors(darkMode);
@@ -37,14 +39,15 @@ export default function ProfileScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 100 }}>
         {/* Profile Header with Gradient */}
         <LinearGradient
           colors={theme.headerGradient}
           style={{
             alignItems: 'center',
-            paddingTop: 80,
-            paddingBottom: 36,
+            paddingTop: Math.max(insets.top + 22, 56),
+            paddingBottom: 32,
+            paddingHorizontal: 20,
             borderBottomWidth: 1,
             borderBottomColor: theme.border,
           }}
@@ -82,12 +85,14 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           </View>
           <Text
+            numberOfLines={2}
             style={{
               color: theme.text,
-              fontSize: 26,
+              fontSize: 24,
               fontWeight: '900',
-              marginBottom: 4,
-              letterSpacing: 0.5,
+              marginBottom: 6,
+              letterSpacing: 0.4,
+              textAlign: 'center',
             }}
           >
             {currentUser?.fullName}
@@ -107,7 +112,7 @@ export default function ProfileScreen() {
               {currentUser?.role || 'CUSTOMER'}
             </Text>
           </View>
-          <Text style={{ color: theme.textMuted, fontSize: 14 }}>{currentUser?.email}</Text>
+          <Text numberOfLines={1} style={{ color: theme.textMuted, fontSize: 14 }}>{currentUser?.email}</Text>
           {currentUser?.phoneNumber ? (
             <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 4 }}>
               {currentUser.phoneNumber}
@@ -116,7 +121,7 @@ export default function ProfileScreen() {
         </LinearGradient>
 
         {/* Menu Items */}
-        <View style={{ paddingHorizontal: 24, paddingTop: 28, paddingBottom: 24 }}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 22, paddingBottom: 24 }}>
           <Text
             style={{
               color: theme.textMuted,

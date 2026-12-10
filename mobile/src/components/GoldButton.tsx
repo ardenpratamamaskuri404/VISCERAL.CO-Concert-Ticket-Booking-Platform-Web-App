@@ -1,7 +1,8 @@
 import React from 'react';
-import { TouchableOpacity, Text, ActivityIndicator, ViewStyle, TextStyle } from 'react-native';
+import { TouchableOpacity, Text, ActivityIndicator, ViewStyle, TextStyle, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { GoldGradient, Colors, Shadows } from '../constants/theme';
+import { GoldGradient, Colors, Shadows, getThemeColors } from '../constants/theme';
+import { useApp } from '../context/AppContext';
 
 interface GoldButtonProps {
   title: string;
@@ -26,27 +27,32 @@ export default function GoldButton({
   variant = 'solid',
   size = 'md',
 }: GoldButtonProps) {
-  const paddingMap = { sm: 10, md: 14, lg: 18 };
+  const { darkMode } = useApp();
+  const theme = getThemeColors(darkMode);
+  const paddingMap = { sm: 10, md: 13, lg: 16 };
+  const minHeightMap = { sm: 40, md: 48, lg: 54 };
   const fontMap = { sm: 12, md: 14, lg: 16 };
+  const isDisabled = disabled || loading;
 
   if (variant === 'outline') {
     return (
       <TouchableOpacity
         onPress={onPress}
-        disabled={disabled || loading}
+        disabled={isDisabled}
         activeOpacity={0.7}
         style={[
           {
             borderWidth: 1.5,
-            borderColor: Colors.gold,
-            borderRadius: 16,
+            borderColor: disabled ? theme.border : Colors.gold,
+            borderRadius: 14,
+            minHeight: minHeightMap[size],
             paddingVertical: paddingMap[size],
-            paddingHorizontal: 24,
+            paddingHorizontal: 18,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
             gap: 8,
-            opacity: disabled ? 0.5 : 1,
+            opacity: disabled ? 0.6 : 1,
           },
           style,
         ]}
@@ -57,12 +63,13 @@ export default function GoldButton({
           <>
             {icon}
             <Text
+              numberOfLines={1}
               style={[
                 {
-                  color: Colors.gold,
+                  color: disabled ? theme.textMuted : Colors.gold,
                   fontWeight: '800',
                   fontSize: fontMap[size],
-                  letterSpacing: 0.5,
+                  letterSpacing: 0.3,
                 },
                 textStyle,
               ]}
@@ -75,21 +82,61 @@ export default function GoldButton({
     );
   }
 
+  if (disabled) {
+    return (
+      <View
+        style={[
+          {
+            borderRadius: 14,
+            minHeight: minHeightMap[size],
+            paddingVertical: paddingMap[size],
+            paddingHorizontal: 18,
+            backgroundColor: darkMode ? '#2A2520' : '#E6E1DB',
+            borderWidth: 1,
+            borderColor: darkMode ? '#3D352E' : '#D5CEC5',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+          },
+          style,
+        ]}
+      >
+        {icon}
+        <Text
+          numberOfLines={1}
+          style={[
+            {
+              color: theme.textMuted,
+              fontWeight: '800',
+              fontSize: fontMap[size],
+              letterSpacing: 0.3,
+            },
+            textStyle,
+          ]}
+        >
+          {title}
+        </Text>
+      </View>
+    );
+  }
+
   return (
     <TouchableOpacity
       onPress={onPress}
-      disabled={disabled || loading}
-      activeOpacity={0.8}
-      style={[{ borderRadius: 16, opacity: disabled ? 0.5 : 1, ...Shadows.gold }, style]}
+      disabled={isDisabled}
+      activeOpacity={0.82}
+      style={[{ borderRadius: 14, ...Shadows.gold }, style]}
     >
       <LinearGradient
         colors={GoldGradient as any}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{
-          borderRadius: 16,
+          borderRadius: 14,
+          minHeight: minHeightMap[size],
           paddingVertical: paddingMap[size],
-          paddingHorizontal: 24,
+          paddingHorizontal: 18,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
@@ -102,12 +149,13 @@ export default function GoldButton({
           <>
             {icon}
             <Text
+              numberOfLines={1}
               style={[
                 {
                   color: Colors.obsidian,
                   fontWeight: '900',
                   fontSize: fontMap[size],
-                  letterSpacing: 0.5,
+                  letterSpacing: 0.3,
                 },
                 textStyle,
               ]}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, TouchableOpacity, FlatList } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, getThemeColors } from '../../src/constants/theme';
 import { useApp } from '../../src/context/AppContext';
 import { Order } from '../../src/types';
@@ -9,6 +10,7 @@ import dayjs from 'dayjs';
 
 export default function TicketsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { orders, fetchOrders, darkMode } = useApp();
   const theme = getThemeColors(darkMode);
   const [refreshing, setRefreshing] = useState(false);
@@ -90,7 +92,7 @@ export default function TicketsScreen() {
           <View>
             <Text style={{ color: theme.textMuted, fontSize: 10, marginBottom: 2 }}>Harga Tiket</Text>
             <Text style={{ color: theme.gold, fontSize: 14, fontWeight: '900' }}>
-              Rp {(order.totalAmount / order.tickets.length).toLocaleString('id-ID')}
+              Rp {Math.round(order.totalAmount / Math.max(1, order.tickets.length)).toLocaleString('id-ID')}
             </Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -106,15 +108,24 @@ export default function TicketsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <View style={{ paddingHorizontal: 24, paddingTop: 60, paddingBottom: 20 }}>
-        <Text style={{ color: theme.gold, fontSize: 28, fontWeight: '900' }}>Tiket Saya</Text>
-        <Text style={{ color: theme.textMuted, fontSize: 14, marginTop: 4 }}>Riwayat pemesanan tiket Anda</Text>
+      <View
+        style={{
+          paddingHorizontal: 16,
+          paddingTop: Math.max(insets.top + 12, 48),
+          paddingBottom: 16,
+          backgroundColor: theme.card,
+          borderBottomWidth: 1,
+          borderBottomColor: theme.border,
+        }}
+      >
+        <Text style={{ color: theme.gold, fontSize: 24, fontWeight: '900' }}>Tiket Saya</Text>
+        <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 2 }}>Riwayat pemesanan tiket Anda</Text>
       </View>
 
       <FlatList
         data={orders.flatMap(o => o.tickets.map(t => ({ ...t, order: o })))}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 100 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: Math.max(insets.bottom, 16) + 100 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.gold} />}
         renderItem={renderItem}
         ListEmptyComponent={

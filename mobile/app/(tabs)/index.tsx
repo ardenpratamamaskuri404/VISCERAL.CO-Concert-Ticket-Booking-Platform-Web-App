@@ -10,6 +10,7 @@ import {
   Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, getThemeColors } from '../../src/constants/theme';
 import { useApp } from '../../src/context/AppContext';
 import { useAuth } from '../../src/context/AuthContext';
@@ -22,6 +23,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { events, artists, fetchEvents, fetchArtists, darkMode } = useApp();
   const { currentUser } = useAuth();
   const theme = getThemeColors(darkMode);
@@ -133,21 +135,21 @@ export default function HomeScreen() {
   const listHeader = (
     <View>
       {/* Search Bar */}
-      <View style={{ paddingHorizontal: 24, marginBottom: 32 }}>
+      <View style={{ paddingHorizontal: 16, marginTop: 14, marginBottom: 24 }}>
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             backgroundColor: theme.card,
             borderRadius: 16,
-            paddingHorizontal: 16,
+            paddingHorizontal: 14,
             borderWidth: 1,
             borderColor: theme.border,
           }}
         >
-          <Ionicons name="search" size={20} color={theme.textMuted} />
+          <Ionicons name="search" size={19} color={theme.textMuted} />
           <TextInput
-            style={{ flex: 1, color: theme.text, paddingVertical: 14, paddingHorizontal: 12, fontSize: 14 }}
+            style={{ flex: 1, color: theme.text, paddingVertical: 13, paddingHorizontal: 10, fontSize: 14 }}
             placeholder="Cari konser impianmu..."
             placeholderTextColor={theme.textMuted}
             value={searchQuery}
@@ -158,7 +160,7 @@ export default function HomeScreen() {
 
       {/* Live Countdown Card + Link ke Jadwal Lengkap */}
       {!searchQuery && !selectedArtistId && nextUpcomingEvent && (
-        <View style={{ paddingHorizontal: 24, marginBottom: 24 }}>
+        <View style={{ paddingHorizontal: 16, marginBottom: 24 }}>
           <TouchableOpacity
             activeOpacity={0.9}
             onPress={() => router.push('/(tabs)/schedule')}
@@ -170,11 +172,11 @@ export default function HomeScreen() {
               borderColor: Colors.gold,
             }}
           >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <Text style={{ color: theme.gold, fontSize: 10, fontWeight: '900', letterSpacing: 1 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <Text numberOfLines={1} style={{ color: theme.gold, fontSize: 10, fontWeight: '900', letterSpacing: 0.8, flex: 1 }}>
                 KONSER TERDEKAT • LIVE COUNTDOWN
               </Text>
-              <Text style={{ color: theme.gold, fontSize: 11, fontWeight: '700' }}>
+              <Text style={{ color: theme.gold, fontSize: 11, fontWeight: '700', flexShrink: 0 }}>
                 Lihat Jadwal →
               </Text>
             </View>
@@ -195,8 +197,8 @@ export default function HomeScreen() {
 
       {/* Live Artists Lineup Filter */}
       {artists.length > 0 && (
-        <View style={{ marginBottom: 28 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, marginBottom: 14 }}>
+        <View style={{ marginBottom: 24 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, marginBottom: 12 }}>
             <Text style={{ color: theme.text, fontSize: 18, fontWeight: '800' }}>Lineup Artis</Text>
             {selectedArtistId && (
               <TouchableOpacity onPress={() => setSelectedArtistId(null)}>
@@ -208,7 +210,7 @@ export default function HomeScreen() {
             data={artists}
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 24, gap: 14 }}
+            contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}
             keyExtractor={(item) => item.id}
             renderItem={renderArtistItem}
             initialNumToRender={6}
@@ -220,15 +222,15 @@ export default function HomeScreen() {
 
       {/* Featured Events */}
       {!searchQuery && !selectedArtistId && featuredEvents.length > 0 && (
-        <View style={{ marginBottom: 32 }}>
-          <Text style={{ color: theme.text, fontSize: 18, fontWeight: '800', marginLeft: 24, marginBottom: 16 }}>
+        <View style={{ marginBottom: 26 }}>
+          <Text style={{ color: theme.text, fontSize: 18, fontWeight: '800', marginLeft: 16, marginBottom: 14 }}>
             Highlight Event
           </Text>
           <FlatList
             data={featuredEvents}
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 24 }}
+            contentContainerStyle={{ paddingHorizontal: 16 }}
             keyExtractor={(item) => item.id}
             renderItem={renderFeaturedItem}
             initialNumToRender={3}
@@ -237,8 +239,8 @@ export default function HomeScreen() {
       )}
 
       {/* All Events Section Title */}
-      <View style={{ paddingHorizontal: 24 }}>
-        <Text style={{ color: theme.text, fontSize: 18, fontWeight: '800', marginBottom: 16 }}>
+      <View style={{ paddingHorizontal: 16 }}>
+        <Text style={{ color: theme.text, fontSize: 18, fontWeight: '800', marginBottom: 14 }}>
           {searchQuery ? 'Hasil Pencarian' : 'Semua Konser'}
         </Text>
       </View>
@@ -248,25 +250,40 @@ export default function HomeScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {/* Header */}
-      <View style={{ paddingHorizontal: 24, paddingTop: 60, paddingBottom: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <VisceralLogo size={48} />
-          <View>
-            <Text style={{ color: theme.textMuted, fontSize: 12 }}>Selamat datang,</Text>
-            <Text style={{ color: theme.gold, fontSize: 16, fontWeight: '800' }}>{currentUser?.fullName?.split(' ')[0]}</Text>
+      <View
+        style={{
+          paddingHorizontal: 16,
+          paddingTop: Math.max(insets.top + 10, 48),
+          paddingBottom: 14,
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          backgroundColor: theme.card,
+          borderBottomWidth: 1,
+          borderBottomColor: theme.border,
+          gap: 12,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+          <VisceralLogo size={42} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ color: theme.textMuted, fontSize: 11 }}>Selamat datang,</Text>
+            <Text numberOfLines={1} style={{ color: theme.gold, fontSize: 16, fontWeight: '800' }}>
+              {currentUser?.fullName?.split(' ')[0] || 'Pengunjung'}
+            </Text>
           </View>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <TouchableOpacity
             onPress={() => router.push('/(tabs)/schedule')}
-            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, alignItems: 'center', justifyContent: 'center' }}
+            style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, alignItems: 'center', justifyContent: 'center' }}
           >
             <Ionicons name="calendar-outline" size={20} color={theme.gold} />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => router.push('/chat')}
-            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, alignItems: 'center', justifyContent: 'center' }}
+            style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, alignItems: 'center', justifyContent: 'center' }}
           >
             <Ionicons name="chatbubble-ellipses" size={20} color={theme.gold} />
           </TouchableOpacity>
@@ -278,8 +295,8 @@ export default function HomeScreen() {
         numColumns={2}
         keyExtractor={(item) => item.id}
         renderItem={renderGridItem}
-        columnWrapperStyle={{ paddingHorizontal: 24, gap: 12, marginBottom: 12 }}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        columnWrapperStyle={{ paddingHorizontal: 16, gap: 12, marginBottom: 12 }}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 100 }}
         ListHeaderComponent={listHeader}
         ListEmptyComponent={
           <View style={{ width: '100%', alignItems: 'center', paddingVertical: 40 }}>

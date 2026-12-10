@@ -83,8 +83,8 @@ const ScheduleEventRow = memo(function ScheduleEventRow({
       </View>
 
       {/* Info Event */}
-      <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: 4 }}>
           {(() => {
             const expired = isEventExpired(ev);
             const closed = isEventSalesClosed(ev);
@@ -360,15 +360,15 @@ export default function ScheduleTabScreen() {
       {/* Header */}
       <View
         style={{
-          paddingHorizontal: 24,
-          paddingTop: Math.max(insets.top + 16, 56),
-          paddingBottom: 18,
+          paddingHorizontal: 16,
+          paddingTop: Math.max(insets.top + 12, 48),
+          paddingBottom: 16,
           backgroundColor: theme.card,
           borderBottomWidth: 1,
           borderBottomColor: theme.border,
         }}
       >
-        <Text style={{ color: theme.gold, fontSize: 26, fontWeight: '900' }}>
+        <Text style={{ color: theme.gold, fontSize: 24, fontWeight: '900' }}>
           Jadwal Konser
         </Text>
         <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 2 }}>
@@ -380,7 +380,7 @@ export default function ScheduleTabScreen() {
         data={filteredEvents}
         keyExtractor={(item) => item.id}
         renderItem={renderRow}
-        contentContainerStyle={{ padding: 20, paddingBottom: 115 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: Math.max(insets.bottom, 16) + 100 }}
         ListHeaderComponent={listHeader}
         ListEmptyComponent={
           <View style={{ alignItems: 'center', paddingVertical: 40 }}>

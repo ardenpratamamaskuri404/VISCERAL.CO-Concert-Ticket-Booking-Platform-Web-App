@@ -1,23 +1,33 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, getThemeColors } from '../../src/constants/theme';
 import { useApp } from '../../src/context/AppContext';
 
-const { width } = Dimensions.get('window');
-
 function CustomTabBar({ state, descriptors, navigation, unreadNotifCount, darkMode }: any) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const theme = getThemeColors(darkMode);
   if (!state?.routes) return null;
 
   return (
-    <View style={styles.tabBarContainer}>
+    <View
+      style={[
+        styles.tabBarContainer,
+        { bottom: Math.max(insets.bottom, 10) + 6, width },
+      ]}
+    >
       <View
         style={[
           styles.tabBar,
-          { backgroundColor: theme.tabBarBg, borderColor: theme.tabBarBorder },
+          {
+            backgroundColor: theme.tabBarBg,
+            borderColor: theme.tabBarBorder,
+            width: Math.min(width - 28, 460),
+          },
         ]}
       >
         {state.routes.map((route: any, index: number) => {
@@ -139,8 +149,7 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   tabBarContainer: {
     position: 'absolute',
-    bottom: Platform.OS === 'ios' ? 30 : 20,
-    width: width,
+    bottom: 16,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 100,

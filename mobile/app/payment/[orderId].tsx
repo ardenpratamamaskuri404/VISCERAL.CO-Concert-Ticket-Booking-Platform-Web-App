@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, Alert, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import * as Clipboard from 'expo-clipboard';
@@ -16,6 +17,7 @@ import dayjs from 'dayjs';
 export default function PaymentScreen() {
   const { orderId } = useLocalSearchParams();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { fetchOrders, darkMode } = useApp();
   const theme = getThemeColors(darkMode);
 
@@ -114,7 +116,7 @@ export default function PaymentScreen() {
 
   if (loading) {
     return (
-      <View style={{ flex: 1, backgroundColor: Colors.obsidian, justifyContent: 'center', alignItems: 'center' }}>
+      <View style={{ flex: 1, backgroundColor: theme.bg, justifyContent: 'center', alignItems: 'center' }}>
         <ActivityIndicator size="large" color={Colors.gold} />
       </View>
     );
@@ -122,8 +124,8 @@ export default function PaymentScreen() {
 
   if (!order) {
     return (
-      <View style={{ flex: 1, backgroundColor: Colors.obsidian, justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ color: Colors.white }}>Pesanan tidak ditemukan.</Text>
+      <View style={{ flex: 1, backgroundColor: theme.bg, justifyContent: 'center', alignItems: 'center' }}>
+        <Text style={{ color: theme.text }}>Pesanan tidak ditemukan.</Text>
         <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 16 }}>
           <Text style={{ color: Colors.gold }}>Kembali</Text>
         </TouchableOpacity>
@@ -134,30 +136,54 @@ export default function PaymentScreen() {
   const isDoku = order.paymentMethod.startsWith('DOKU');
 
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.obsidian }}>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
       
-      <View style={{ paddingHorizontal: 24, paddingTop: 60, paddingBottom: 20, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-        <TouchableOpacity onPress={() => router.push('/(tabs)/tickets')} style={{ padding: 8, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 12 }}>
-          <Ionicons name="close" size={24} color={Colors.white} />
+      <View
+        style={{
+          paddingHorizontal: 16,
+          paddingTop: Math.max(insets.top + 10, 44),
+          paddingBottom: 14,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          backgroundColor: theme.card,
+          borderBottomWidth: 1,
+          borderBottomColor: theme.border,
+        }}
+      >
+        <TouchableOpacity
+          onPress={() => router.push('/(tabs)/tickets')}
+          style={{
+            width: 40,
+            height: 40,
+            backgroundColor: theme.surface,
+            borderWidth: 1,
+            borderColor: theme.border,
+            borderRadius: 12,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Ionicons name="close" size={22} color={theme.text} />
         </TouchableOpacity>
-        <Text style={{ color: Colors.white, fontSize: 18, fontWeight: '800' }}>Pembayaran</Text>
+        <Text style={{ color: theme.text, fontSize: 17, fontWeight: '800' }}>Pembayaran</Text>
       </View>
 
-      <View style={{ padding: 24, alignItems: 'center' }}>
-        <Text style={{ color: Colors.textMuted, fontSize: 14, marginBottom: 8 }}>Total Pembayaran</Text>
-        <Text style={{ color: Colors.gold, fontSize: 36, fontWeight: '900', marginBottom: 32 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: Math.max(insets.bottom, 16) + 32, alignItems: 'center' }}>
+        <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 12, marginBottom: 6 }}>Total Pembayaran</Text>
+        <Text style={{ color: Colors.gold, fontSize: 32, fontWeight: '900', marginBottom: 24, textAlign: 'center' }}>
           Rp {order.totalAmount.toLocaleString('id-ID')}
         </Text>
 
-        <View style={{ width: '100%', backgroundColor: Colors.darkCard, borderRadius: 20, padding: 24, borderWidth: 1, borderColor: Colors.darkBorder, alignItems: 'center' }}>
-          <Text style={{ color: Colors.white, fontSize: 16, fontWeight: '700', marginBottom: 24 }}>
+        <View style={{ width: '100%', backgroundColor: theme.card, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: theme.border, alignItems: 'center' }}>
+          <Text style={{ color: theme.text, fontSize: 16, fontWeight: '800', marginBottom: 18, textAlign: 'center' }}>
             Selesaikan Pembayaran Anda
           </Text>
           
-          <Text style={{ color: Colors.textMuted, fontSize: 14, marginBottom: 8, textAlign: 'center' }}>
+          <Text style={{ color: theme.textMuted, fontSize: 13, marginBottom: 6, textAlign: 'center' }}>
             Pesanan ini akan kedaluwarsa pada:
           </Text>
-          <Text style={{ color: Colors.oxblood, fontSize: 16, fontWeight: '800', marginBottom: 32 }}>
+          <Text style={{ color: '#f87171', fontSize: 15, fontWeight: '800', marginBottom: 26, textAlign: 'center' }}>
             {dayjs(order.expiresAt).format('DD MMM YYYY, HH:mm')} WIB
           </Text>
 
@@ -171,10 +197,15 @@ export default function PaymentScreen() {
             />
           ) : (
              <View style={{ width: '100%' }}>
-                <Text style={{ color: Colors.textMuted, fontSize: 12, marginBottom: 4 }}>Bank Transfer BCA</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: Colors.darkSurface, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: Colors.darkBorder, marginBottom: 16 }}>
-                  <Text style={{ color: Colors.white, fontSize: 18, fontWeight: '800', letterSpacing: 2 }}>8900 1234 5678</Text>
-                  <TouchableOpacity onPress={copyVirtualAccount}>
+                <Text style={{ color: theme.textMuted, fontSize: 12, marginBottom: 6 }}>Bank Transfer BCA</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: theme.surface, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.border, marginBottom: 16 }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1, color: theme.text, fontSize: 17, fontWeight: '800', letterSpacing: 1.5 }}>
+                    8900 1234 5678
+                  </Text>
+                  <TouchableOpacity
+                    onPress={copyVirtualAccount}
+                    style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10 }}
+                  >
                     <Ionicons name="copy-outline" size={20} color={Colors.gold} />
                   </TouchableOpacity>
                 </View>
@@ -187,11 +218,11 @@ export default function PaymentScreen() {
              </View>
           )}
 
-          <TouchableOpacity onPress={() => router.push('/(tabs)/tickets')} style={{ marginTop: 24 }}>
-            <Text style={{ color: Colors.textMuted, fontSize: 14, textDecorationLine: 'underline' }}>Bayar Nanti (Cek Tiket Saya)</Text>
+          <TouchableOpacity onPress={() => router.push('/(tabs)/tickets')} style={{ marginTop: 22, paddingVertical: 8 }}>
+            <Text style={{ color: theme.textMuted, fontSize: 14, textDecorationLine: 'underline' }}>Bayar Nanti (Cek Tiket Saya)</Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </ScrollView>
 
     </View>
   );
