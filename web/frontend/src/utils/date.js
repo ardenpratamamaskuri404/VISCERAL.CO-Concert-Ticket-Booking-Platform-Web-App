@@ -16,3 +16,16 @@ export const formatWibTime = (dateInput, offsetHours = 0) => {
     .replace('.', ':');
   return `${formatted} WIB`;
 };
+
+export const isEventExpired = (event) => {
+  if (!event) return false;
+  if (event.isExpired) return true;
+  const dt = event.eventDate || event.event_date;
+  if (!dt) return false;
+  return new Date(dt).getTime() <= Date.now();
+};
+
+export const isEventSalesClosed = (event) => {
+  if (!event) return false;
+  return Boolean(event.salesClosed || event.sales_closed || isEventExpired(event));
+};

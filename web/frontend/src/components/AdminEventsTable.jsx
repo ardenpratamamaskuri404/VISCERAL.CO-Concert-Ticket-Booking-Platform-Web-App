@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Check, Edit3, ShieldAlert, Filter, Trash2 } from 'lucide-react';
+import { Check, Edit3, ShieldAlert, Filter, Trash2, Clock } from 'lucide-react';
 import { getImageUrl } from '../utils/image';
+import { isEventExpired, isEventSalesClosed } from '../utils/date';
 import { useStore } from '../context/StoreContext';
 
 export default function AdminEventsTable({ handleEditClick }) {
@@ -11,10 +12,11 @@ export default function AdminEventsTable({ handleEditClick }) {
   const filteredEvents = events.filter(ev => {
     const matchesSearch = ev.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           ev.venueName.toLowerCase().includes(searchQuery.toLowerCase());
+    const closed = isEventSalesClosed(ev);
     
     let matchesStatus = true;
-    if (statusFilter === 'ACTIVE') matchesStatus = !ev.salesClosed;
-    if (statusFilter === 'CLOSED') matchesStatus = Boolean(ev.salesClosed);
+    if (statusFilter === 'ACTIVE') matchesStatus = !closed;
+    if (statusFilter === 'CLOSED') matchesStatus = closed;
     
     return matchesSearch && matchesStatus;
   });
@@ -124,7 +126,12 @@ export default function AdminEventsTable({ handleEditClick }) {
                   </div>
                 </td>
                 <td className="py-4 px-6">
-                  {ev.salesClosed ? (
+                  {isEventExpired(ev) ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                      <Clock className="w-3 h-3" />
+                      JADWAL LEWAT (TUTUP OTOMATIS)
+                    </span>
+                  ) : ev.salesClosed ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-oxblood/10 text-oxblood border border-oxblood/20">
                       <ShieldAlert className="w-3 h-3" />
                       DITUTUP SEMENTARA
@@ -152,16 +159,27 @@ export default function AdminEventsTable({ handleEditClick }) {
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
-                    <button
-                      onClick={() => toggleSalesClosed(ev.id)}
-                      className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all ${
-                        ev.salesClosed
-                          ? 'bg-gold text-obsidian shadow-gold-glow'
-                          : 'bg-oxblood text-white hover:bg-oxblood-dark shadow-oxblood-glow'
-                      }`}
-                    >
-                      {ev.salesClosed ? 'Buka Kembali' : 'Tutup Penjualan'}
-                    </button>
+                    {isEventExpired(ev) ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleSalesClosed(ev.id)}
+                        title="Jadwal konser sudah berakhir. Edit tanggal ke jadwal mendatang untuk membuka kembali."
+                        className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-gray-200 dark:bg-obsidian-surface text-gray-500 border border-gray-300 dark:border-obsidian-border cursor-not-allowed"
+                      >
+                        Event Selesai
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => toggleSalesClosed(ev.id)}
+                        className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all ${
+                          ev.salesClosed
+                            ? 'bg-gold text-obsidian shadow-gold-glow'
+                            : 'bg-oxblood text-white hover:bg-oxblood-dark shadow-oxblood-glow'
+                        }`}
+                      >
+                        {ev.salesClosed ? 'Buka Kembali' : 'Tutup Penjualan'}
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>

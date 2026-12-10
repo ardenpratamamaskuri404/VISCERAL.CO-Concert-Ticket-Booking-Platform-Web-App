@@ -6,6 +6,7 @@ import GoldButton from '../../src/components/GoldButton';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../src/api/axios';
 import { getSocket } from '../../src/api/socket';
+import { isEventSalesClosed } from '../../src/utils/eventStatus';
 
 const { width } = Dimensions.get('window');
 const NUM_COLUMNS = 4;
@@ -72,6 +73,7 @@ export default function SeatSelectionScreen() {
   const [isSeatedEvent, setIsSeatedEvent] = useState<boolean>(true);
   const [categoryName, setCategoryName] = useState<string>('');
   const [price, setPrice] = useState<number>(0);
+  const [isEventClosed, setIsEventClosed] = useState<boolean>(false);
 
   const isStandingCat = (name: string) => {
     const n = name.toLowerCase();
@@ -95,6 +97,7 @@ export default function SeatSelectionScreen() {
       if (res.data?.data) {
         const eventData = res.data.data;
         setIsSeatedEvent(Boolean(eventData.isSeated));
+        setIsEventClosed(isEventSalesClosed(eventData));
         const cat = eventData.categories.find((c: any) => c.id === categoryId);
         if (cat) {
           setCategoryName(cat.name);
@@ -322,9 +325,9 @@ export default function SeatSelectionScreen() {
         </View>
 
         <GoldButton 
-          title="Lanjut Bayar" 
+          title={isEventClosed ? 'Penjualan Ditutup' : 'Lanjut Bayar'} 
           onPress={handleProceed} 
-          disabled={requiresSeat ? selectedSeats.length === 0 : (standingQty <= 0 || availableQuota <= 0)}
+          disabled={isEventClosed || (requiresSeat ? selectedSeats.length === 0 : (standingQty <= 0 || availableQuota <= 0))}
           style={{ width: 150 }}
         />
       </View>

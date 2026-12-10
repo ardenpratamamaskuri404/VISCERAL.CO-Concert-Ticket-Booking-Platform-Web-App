@@ -17,6 +17,7 @@ import { getAssetUrl } from '../../src/api/config';
 import EventCard from '../../src/components/EventCard';
 import VisceralLogo from '../../src/components/VisceralLogo';
 import { CountdownBoxes } from '../../src/components/CountdownTimer';
+import { isEventSalesClosed } from '../../src/utils/eventStatus';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function HomeScreen() {
@@ -30,11 +31,10 @@ export default function HomeScreen() {
   const [selectedArtistId, setSelectedArtistId] = useState<string | null>(null);
 
   const nextUpcomingEvent = useMemo(() => {
-    const currentMs = Date.now();
     const published = events
       .filter((e) => e.status === 'PUBLISHED')
       .sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
-    return published.find((e) => new Date(e.eventDate).getTime() > currentMs && !e.salesClosed) || published[0];
+    return published.find((e) => !isEventSalesClosed(e)) || null;
   }, [events]);
 
   const onRefresh = useCallback(async () => {

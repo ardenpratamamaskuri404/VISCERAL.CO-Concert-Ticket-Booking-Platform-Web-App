@@ -68,6 +68,40 @@ export async function releaseExpiredLocks(): Promise<{ expiredOrders: number; re
   });
 }
 
+/**
+ * Menutup penjualan secara otomatis untuk event yang tanggal konsernya sudah terlewat.
+ */
+export async function closeExpiredEvents(): Promise<{
+  closedEvents: Array<{ id: string; title: string; eventDate: Date; createdById: string }>;
+}> {
+  const now = new Date();
+  const expiredOpen = await prisma.event.findMany({
+    where: {
+      salesClosed: false,
+      eventDate: { lte: now },
+    },
+    select: {
+      id: true,
+      title: true,
+      eventDate: true,
+      createdById: true,
+    },
+  });
+
+  if (expiredOpen.length === 0) {
+    return { closedEvents: [] };
+  }
+
+  await prisma.event.updateMany({
+    where: {
+      id: { in: expiredOpen.map((ev) => ev.id) },
+    },
+    data: { salesClosed: true },
+  });
+
+  return { closedEvents: expiredOpen };
+}
+
 export const calculateOrderCheckout = async (eventId: string, tickets: any[]) => {
   // Pastikan lock yang sudah lewat 5 menit dilepas terlebih dahulu sebelum rebutan kursi baru
   await releaseExpiredLocks().catch((err) => {
@@ -81,6 +115,12 @@ export const calculateOrderCheckout = async (eventId: string, tickets: any[]) =>
 
       const event = await tx.event.findUnique({ where: { id: eventId } });
       if (!event) throw new CheckoutValidationError('Event tidak ditemukan', 404);
+      if (new Date(event.eventDate) <= now) {
+        throw new CheckoutValidationError(
+          'Jadwal konser telah berakhir. Penjualan tiket otomatis ditutup.',
+          400
+        );
+      }
       if (event.salesClosed) throw new CheckoutValidationError('Penjualan telah ditutup', 400);
 
       // Validasi kuota untuk kategori Standing

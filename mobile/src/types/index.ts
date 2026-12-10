@@ -60,6 +60,7 @@ export interface Event {
   bannerUrl?: string;
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   salesClosed: boolean;
+  isExpired?: boolean;
   isSeated: boolean;
   categories: TicketCategory[];
   artists: EventArtist[];

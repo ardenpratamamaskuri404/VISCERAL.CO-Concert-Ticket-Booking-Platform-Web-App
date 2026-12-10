@@ -5,6 +5,7 @@ import { Colors, Shadows } from '../constants/theme';
 import { Event } from '../types';
 import { Ionicons } from '@expo/vector-icons';
 import { getAssetUrl } from '../api/config';
+import { isEventExpired, isEventSalesClosed } from '../utils/eventStatus';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = width * 0.85;
@@ -37,9 +38,11 @@ function EventCard({ event, onPress, variant = 'featured' }: EventCardProps) {
     return event.categories?.reduce((sum, c) => sum + (c.availableSeats || 0), 0) || 0;
   }, [event.categories]);
 
+  const isExpired = useMemo(() => isEventExpired(event), [event]);
+
   const isSalesClosed = useMemo(() => {
-    return event.salesClosed || event.categories?.every((c) => c.isSalesClosed);
-  }, [event.salesClosed, event.categories]);
+    return isEventSalesClosed(event) || event.categories?.every((c) => c.isSalesClosed);
+  }, [event]);
 
   const bannerUri = useMemo(() => getImageUrl(event.bannerUrl), [event.bannerUrl]);
 
@@ -82,7 +85,9 @@ function EventCard({ event, onPress, variant = 'featured' }: EventCardProps) {
               borderRadius: 8,
             }}
           >
-            <Text style={{ color: '#fff', fontSize: 8, fontWeight: '800' }}>SOLD OUT</Text>
+            <Text style={{ color: '#fff', fontSize: 8, fontWeight: '800' }}>
+              {isExpired ? 'SELESAI' : 'SOLD OUT'}
+            </Text>
           </View>
         )}
         <View style={{ padding: 12 }}>
@@ -156,7 +161,7 @@ function EventCard({ event, onPress, variant = 'featured' }: EventCardProps) {
             }}
           >
             <Text style={{ color: '#fff', fontSize: 9, fontWeight: '900', letterSpacing: 1 }}>
-              SOLD OUT
+              {isExpired ? 'EVENT SELESAI' : 'SOLD OUT'}
             </Text>
           </View>
         )}

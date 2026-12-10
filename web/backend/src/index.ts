@@ -19,7 +19,7 @@ import usersRoutes from './routes/users.routes';
 import ticketsRoutes from './routes/tickets.routes';
 import notificationsRoutes, { createNotification } from './routes/notifications.routes';
 import chatRoutes from './routes/chat.routes';
-import { releaseExpiredLocks } from './services/order.service';
+import { closeExpiredEvents, releaseExpiredLocks } from './services/order.service';
 
 const app = new Hono();
 
@@ -126,7 +126,47 @@ io.on('connection', (socket) => {
   });
 });
 
-// Auto-release kursi LOCKED & order PENDING yang lewat 5 menit setiap 30 detik secara real-time
+async function syncExpiredEventsAndNotify() {
+  try {
+    const { closedEvents } = await closeExpiredEvents();
+    if (closedEvents.length === 0) return;
+
+    for (const ev of closedEvents) {
+      await createNotification(
+        'Event Selesai - Penjualan Ditutup',
+        `Jadwal konser "${ev.title}" telah berakhir sehingga penjualan tiket ditutup otomatis.`,
+        'SYSTEM',
+        ['ADMIN', 'SUPERADMIN']
+      ).catch(() => {});
+
+      await prisma.auditLog
+        .create({
+          data: {
+            userId: ev.createdById,
+            action: 'AUTO_CLOSE_EXPIRED_EVENT',
+            entityId: ev.id,
+            metadata: { title: ev.title, eventDate: ev.eventDate.toISOString() },
+          },
+        })
+        .catch(() => {});
+    }
+
+    io.emit('events_updated', {
+      action: 'auto_closed_expired',
+      eventIds: closedEvents.map((e) => e.id),
+    });
+    io.emit('audit_logs_updated');
+  } catch (e) {
+    console.error('Auto-close expired events sweep error:', e);
+  }
+}
+
+// Jalankan pemeriksaan event yang sudah lewat segera setelah server aktif
+setTimeout(() => {
+  syncExpiredEventsAndNotify();
+}, 1500).unref();
+
+// Auto-release kursi LOCKED & tutup event lewat jadwal setiap 30 detik secara real-time
 const expiredSweepTimer = setInterval(async () => {
   try {
     const res = await releaseExpiredLocks();
@@ -134,6 +174,7 @@ const expiredSweepTimer = setInterval(async () => {
       io.emit('orders_updated', { action: 'expired_sweep', count: res.expiredOrders });
       io.emit('events_updated', { action: 'seat_released', count: res.releasedSeats });
     }
+    await syncExpiredEventsAndNotify();
   } catch (e) {
     console.error('Expired lock sweep error:', e);
   }

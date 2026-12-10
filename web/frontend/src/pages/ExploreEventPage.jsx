@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
-import { Search, Filter, Calendar, MapPin, Ticket, ShieldAlert } from 'lucide-react';
+import { Search, Filter, Calendar, MapPin, Ticket, ShieldAlert, Clock } from 'lucide-react';
 import { getImageUrl } from '../utils/image';
+import { isEventExpired, isEventSalesClosed } from '../utils/date';
 import { motion } from 'framer-motion';
 
 export default function ExploreEventPage() {
@@ -35,8 +36,9 @@ export default function ExploreEventPage() {
   const filteredEvents = events.filter((ev) => {
     const matchesSearch = ev.title.toLowerCase().includes(search.toLowerCase()) ||
                           ev.venueName.toLowerCase().includes(search.toLowerCase());
-    if (filterCategory === 'OPEN') return matchesSearch && !ev.salesClosed;
-    if (filterCategory === 'CLOSED') return matchesSearch && ev.salesClosed;
+    const closed = isEventSalesClosed(ev);
+    if (filterCategory === 'OPEN') return matchesSearch && !closed;
+    if (filterCategory === 'CLOSED') return matchesSearch && closed;
     return matchesSearch;
   });
 
@@ -130,7 +132,11 @@ export default function ExploreEventPage() {
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-obsidian via-transparent to-transparent opacity-80"></div>
 
-                  {event.salesClosed ? (
+                  {isEventExpired(event) ? (
+                    <span className="absolute top-4 right-4 bg-oxblood text-white text-[10px] font-extrabold uppercase px-3 py-1 rounded-full shadow-lg flex items-center gap-1">
+                      <Clock className="w-3 h-3" /> Event Selesai
+                    </span>
+                  ) : isEventSalesClosed(event) ? (
                     <span className="absolute top-4 right-4 bg-oxblood text-white text-[10px] font-extrabold uppercase px-3 py-1 rounded-full shadow-lg flex items-center gap-1">
                       <ShieldAlert className="w-3 h-3" /> Penjualan Ditutup
                     </span>
@@ -178,12 +184,12 @@ export default function ExploreEventPage() {
                 <Link
                   to={`/event/${event.id}`}
                   className={`px-5 py-2.5 rounded-full text-xs font-bold transition-all ${
-                    event.salesClosed
-                      ? 'bg-gray-200 dark:bg-obsidian-surface text-gray-400 cursor-not-allowed'
+                    isEventSalesClosed(event)
+                      ? 'bg-gray-200 dark:bg-obsidian-surface text-gray-500'
                       : 'gold-gradient-btn text-obsidian shadow-gold-glow'
                   }`}
                 >
-                  {event.salesClosed ? 'Lihat Detail' : 'Beli Tiket'}
+                  {isEventExpired(event) ? 'Event Selesai' : isEventSalesClosed(event) ? 'Lihat Detail' : 'Beli Tiket'}
                 </Link>
               </div>
             </motion.div>

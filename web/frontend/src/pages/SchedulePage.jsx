@@ -4,7 +4,7 @@ import { useStore } from '../context/StoreContext';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { getImageUrl } from '../utils/image';
-import { formatWibTime } from '../utils/date';
+import { formatWibTime, isEventExpired, isEventSalesClosed } from '../utils/date';
 import { motion } from 'framer-motion';
 import { Calendar, Clock, MapPin, Ticket, ArrowRight, Sparkles, ShieldAlert } from 'lucide-react';
 
@@ -36,7 +36,7 @@ export default function SchedulePage() {
 
   const filteredEvents = useMemo(() => {
     return sortedEvents.filter((ev) => {
-      if (onlyAvailable && ev.salesClosed) return false;
+      if (onlyAvailable && isEventSalesClosed(ev)) return false;
       if (selectedMonth === 'ALL') return true;
       const d = new Date(ev.eventDate);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -61,7 +61,7 @@ export default function SchedulePage() {
   }, [filteredEvents]);
 
   const nextUpcomingEvent = useMemo(() => {
-    return sortedEvents.find((ev) => new Date(ev.eventDate) > now && !ev.salesClosed) || sortedEvents[0];
+    return sortedEvents.find((ev) => new Date(ev.eventDate) > now && !isEventSalesClosed(ev)) || null;
   }, [sortedEvents, now]);
 
   const getCountdown = (targetDate) => {
@@ -287,7 +287,11 @@ export default function SchedulePage() {
                           {/* Event Info */}
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2 mb-1">
-                              {ev.salesClosed ? (
+                              {isEventExpired(ev) ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-500/20 text-amber-500 border border-amber-500/40">
+                                  <Clock className="w-3 h-3" /> Event Selesai
+                                </span>
+                              ) : isEventSalesClosed(ev) ? (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-oxblood text-white">
                                   <ShieldAlert className="w-3 h-3" /> Penjualan Ditutup
                                 </span>
@@ -328,12 +332,12 @@ export default function SchedulePage() {
                           <Link
                             to={`/event/${ev.id}`}
                             className={`px-5 py-2.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all ${
-                              ev.salesClosed
+                              isEventSalesClosed(ev)
                                 ? 'bg-gray-200 dark:bg-obsidian-surface text-gray-600 dark:text-gray-400'
                                 : 'bg-obsidian text-white hover:text-gold border border-gold/30 hover:border-gold shadow-md hover:shadow-gold-glow'
                             }`}
                           >
-                            {ev.salesClosed ? 'Lihat Info' : 'Pesan Tiket'}
+                            {isEventExpired(ev) ? 'Event Selesai' : isEventSalesClosed(ev) ? 'Lihat Info' : 'Pesan Tiket'}
                             <ArrowRight className="w-3.5 h-3.5" />
                           </Link>
                         </div>

@@ -6,7 +6,7 @@ import Footer from '../components/Footer';
 import { MapPin, Calendar, Clock, Sparkles, ShieldAlert, X, ShieldCheck, ChevronRight, Ticket, ArrowLeft, Flame, Users, Armchair, ExternalLink } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import { getImageUrl } from '../utils/image';
-import { formatWibTime } from '../utils/date';
+import { formatWibTime, isEventExpired, isEventSalesClosed } from '../utils/date';
 import { venuePinIcon } from '../utils/mapIcon';
 
 export default function DetailEventPage() {
@@ -40,6 +40,9 @@ export default function DetailEventPage() {
     };
   }) || [];
 
+  const isExpired = isEventExpired(event);
+  const isClosed = isEventSalesClosed(event);
+
   return (
     <div className="min-h-screen bg-brand-bgLight dark:bg-obsidian-dark text-brand-darkText dark:text-brand-lightText transition-colors">
       <Navbar />
@@ -63,7 +66,11 @@ export default function DetailEventPage() {
         <div className="absolute bottom-6 left-0 right-0 max-w-7xl mx-auto px-4 md:px-8 text-white flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              {event.salesClosed ? (
+              {isExpired ? (
+                <span className="bg-oxblood text-white text-[10px] font-extrabold uppercase px-3 py-1 rounded-full shadow-lg flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" /> Event Selesai • Jadwal Terlewat
+                </span>
+              ) : isClosed ? (
                 <span className="bg-oxblood text-white text-[10px] font-extrabold uppercase px-3 py-1 rounded-full shadow-lg flex items-center gap-1">
                   <ShieldAlert className="w-3.5 h-3.5" /> Penjualan Tiket Ditutup
                 </span>
@@ -298,7 +305,7 @@ export default function DetailEventPage() {
 
                     <button
                       onClick={() => {
-                        if (!event.salesClosed) {
+                        if (!isClosed) {
                           if (!currentUser) {
                             setShowLoginModal(true);
                           } else {
@@ -306,28 +313,32 @@ export default function DetailEventPage() {
                           }
                         }
                       }}
-                      disabled={event.salesClosed}
+                      disabled={isClosed}
                       className={`w-full py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all mt-2 ${
-                        event.salesClosed
+                        isClosed
                           ? 'bg-gray-200 dark:bg-obsidian text-gray-400 cursor-not-allowed'
                           : 'gold-gradient-btn text-obsidian shadow-gold-glow'
                       }`}
                     >
-                      {event.salesClosed
+                      {isExpired
+                        ? 'Event Sudah Selesai'
+                        : isClosed
                         ? 'Penjualan Ditutup'
                         : isStanding
                         ? 'Pilih Tiket (Area Berdiri)'
                         : 'Pilih Kursi (Seat Map)'}
-                      {!event.salesClosed && (isStanding ? <Ticket className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />)}
+                      {!isClosed && (isStanding ? <Ticket className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />)}
                     </button>
                   </div>
                 );
               })}
             </div>
 
-            {event.salesClosed && (
-              <div className="mt-6 p-4 rounded-2xl bg-oxblood/10 border border-oxblood/30 text-oxblood text-xs text-center font-semibold">
-                Penyelenggara telah menutup penjualan tiket untuk acara ini.
+            {isClosed && (
+              <div className="mt-6 p-4 rounded-2xl bg-oxblood/10 border border-oxblood/30 text-oxblood dark:text-red-400 text-xs text-center font-semibold">
+                {isExpired
+                  ? 'Jadwal konser ini telah berakhir. Penjualan tiket otomatis ditutup oleh sistem.'
+                  : 'Penyelenggara telah menutup penjualan tiket untuk acara ini.'}
               </div>
             )}
           </div>

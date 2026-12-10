@@ -15,6 +15,7 @@ import { Colors, getThemeColors } from '../../src/constants/theme';
 import { useApp } from '../../src/context/AppContext';
 import { getAssetUrl } from '../../src/api/config';
 import { CountdownBoxes, CountdownInline } from '../../src/components/CountdownTimer';
+import { isEventExpired, isEventSalesClosed } from '../../src/utils/eventStatus';
 import { Ionicons } from '@expo/vector-icons';
 
 const ScheduleEventRow = memo(function ScheduleEventRow({
@@ -84,26 +85,32 @@ const ScheduleEventRow = memo(function ScheduleEventRow({
       {/* Info Event */}
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-          <View
-            style={{
-              paddingHorizontal: 8,
-              paddingVertical: 2,
-              borderRadius: 99,
-              backgroundColor: ev.salesClosed
-                ? 'rgba(122, 46, 46, 0.2)'
-                : 'rgba(46, 204, 113, 0.15)',
-            }}
-          >
-            <Text
-              style={{
-                color: ev.salesClosed ? Colors.oxblood : Colors.success,
-                fontSize: 9,
-                fontWeight: '900',
-              }}
-            >
-              {ev.salesClosed ? 'PENJUALAN DITUTUP' : 'TERSEDIA'}
-            </Text>
-          </View>
+          {(() => {
+            const expired = isEventExpired(ev);
+            const closed = isEventSalesClosed(ev);
+            return (
+              <View
+                style={{
+                  paddingHorizontal: 8,
+                  paddingVertical: 2,
+                  borderRadius: 99,
+                  backgroundColor: closed
+                    ? 'rgba(122, 46, 46, 0.2)'
+                    : 'rgba(46, 204, 113, 0.15)',
+                }}
+              >
+                <Text
+                  style={{
+                    color: closed ? '#f87171' : Colors.success,
+                    fontSize: 9,
+                    fontWeight: '900',
+                  }}
+                >
+                  {expired ? 'EVENT SELESAI' : closed ? 'PENJUALAN DITUTUP' : 'TERSEDIA'}
+                </Text>
+              </View>
+            );
+          })()}
           <CountdownInline targetDate={ev.eventDate} color={theme.gold} />
         </View>
 
@@ -166,7 +173,7 @@ export default function ScheduleTabScreen() {
 
   const filteredEvents = useMemo(() => {
     return sortedEvents.filter((ev) => {
-      if (onlyAvailable && ev.salesClosed) return false;
+      if (onlyAvailable && isEventSalesClosed(ev)) return false;
       if (selectedMonth === 'ALL') return true;
       const d = new Date(ev.eventDate);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -175,11 +182,7 @@ export default function ScheduleTabScreen() {
   }, [sortedEvents, selectedMonth, onlyAvailable]);
 
   const nextUpcomingEvent = useMemo(() => {
-    const nowMs = Date.now();
-    return (
-      sortedEvents.find((ev) => new Date(ev.eventDate).getTime() > nowMs && !ev.salesClosed) ||
-      sortedEvents[0]
-    );
+    return sortedEvents.find((ev) => !isEventSalesClosed(ev)) || null;
   }, [sortedEvents]);
 
   const getEventArtistNames = useCallback(

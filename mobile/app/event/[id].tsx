@@ -8,6 +8,7 @@ import GoldButton from '../../src/components/GoldButton';
 import api from '../../src/api/axios';
 import { getAssetUrl } from '../../src/api/config';
 import { getSocket } from '../../src/api/socket';
+import { isEventExpired, isEventSalesClosed } from '../../src/utils/eventStatus';
 import { Event, TicketCategory } from '../../src/types';
 import { Ionicons } from '@expo/vector-icons';
 import dayjs from 'dayjs';
@@ -116,7 +117,9 @@ export default function EventDetailScreen() {
   }
 
   const date = dayjs(event.eventDate);
-  const isSalesClosed = event.salesClosed || event.categories?.every((c) => c.isSalesClosed);
+  const isExpired = isEventExpired(event);
+  const isSalesClosed =
+    isEventSalesClosed(event) || Boolean(event.categories?.every((c) => c.isSalesClosed));
 
   const venueRegion = {
     latitude: typeof event.latitude === 'number' ? event.latitude : -6.200000,
@@ -150,7 +153,9 @@ export default function EventDetailScreen() {
 
           {isSalesClosed && (
             <View style={{ position: 'absolute', top: 60, right: 24, backgroundColor: Colors.oxblood, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 }}>
-              <Text style={{ color: Colors.white, fontSize: 12, fontWeight: '900', letterSpacing: 1 }}>SALES CLOSED</Text>
+              <Text style={{ color: Colors.white, fontSize: 12, fontWeight: '900', letterSpacing: 1 }}>
+                {isExpired ? 'EVENT SELESAI' : 'SALES CLOSED'}
+              </Text>
             </View>
           )}
 
@@ -171,6 +176,27 @@ export default function EventDetailScreen() {
 
         {/* Content */}
         <View style={{ padding: 24, gap: 32 }}>
+          {isSalesClosed && (
+            <View
+              style={{
+                backgroundColor: 'rgba(122, 46, 46, 0.2)',
+                borderWidth: 1,
+                borderColor: Colors.oxblood,
+                borderRadius: 16,
+                padding: 14,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+              }}
+            >
+              <Ionicons name="time-outline" size={20} color="#f87171" />
+              <Text style={{ color: '#fecaca', fontSize: 12, fontWeight: '700', flex: 1, lineHeight: 18 }}>
+                {isExpired
+                  ? 'Jadwal konser ini telah berakhir. Penjualan tiket otomatis ditutup oleh sistem.'
+                  : 'Penyelenggara menutup sementara penjualan tiket untuk acara ini.'}
+              </Text>
+            </View>
+          )}
           
           {/* Artists */}
           {event.artists && event.artists.length > 0 && (
@@ -364,7 +390,15 @@ export default function EventDetailScreen() {
         )}
 
         <GoldButton 
-          title={event.isSeated && selectedCategory && !isStandingCat(selectedCategory.name) ? "Pilih Kursi" : "Pesan Sekarang"} 
+          title={
+            isExpired
+              ? 'Event Sudah Selesai'
+              : isSalesClosed
+              ? 'Penjualan Ditutup'
+              : event.isSeated && selectedCategory && !isStandingCat(selectedCategory.name)
+              ? 'Pilih Kursi'
+              : 'Pesan Sekarang'
+          }
           onPress={handleCheckout} 
           disabled={!selectedCategory || isSalesClosed}
           style={{ flex: 1, marginLeft: (!event.isSeated || (selectedCategory && isStandingCat(selectedCategory.name))) ? 16 : 0 }}

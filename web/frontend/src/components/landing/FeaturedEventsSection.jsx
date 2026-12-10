@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, MapPin, Calendar, Clock } from 'lucide-react';
 import { getImageUrl } from '../../utils/image';
-import { formatWibTime } from '../../utils/date';
+import { formatWibTime, isEventExpired, isEventSalesClosed } from '../../utils/date';
 
 export default function FeaturedEventsSection({ events }) {
   return (
@@ -54,7 +54,11 @@ export default function FeaturedEventsSection({ events }) {
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-obsidian via-transparent to-transparent opacity-90"></div>
                   
-                  {(event.salesClosed || event.sales_closed) ? (
+                  {isEventExpired(event) ? (
+                    <span className="absolute top-5 right-5 bg-oxblood text-white text-[10px] font-extrabold uppercase px-3 py-1.5 rounded-full shadow-lg">
+                      Event Selesai
+                    </span>
+                  ) : isEventSalesClosed(event) ? (
                     <span className="absolute top-5 right-5 bg-oxblood text-white text-[10px] font-extrabold uppercase px-3 py-1.5 rounded-full shadow-lg">
                       Penjualan Ditutup
                     </span>

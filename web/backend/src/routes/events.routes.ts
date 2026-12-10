@@ -85,16 +85,23 @@ async function processEventCategories(event: any, includeSeats = true) {
     };
   }));
 
+  const isExpired = new Date(event.eventDate) <= now;
+  const effectiveSalesClosed = Boolean(event.salesClosed || isExpired);
+
   if (!includeSeats) {
     const { ticketCategories: _omit, ...eventWithoutDup } = event;
     return {
       ...eventWithoutDup,
+      salesClosed: effectiveSalesClosed,
+      isExpired,
       categories
     };
   }
 
   return {
     ...event,
+    salesClosed: effectiveSalesClosed,
+    isExpired,
     categories
   };
 }
@@ -510,6 +517,14 @@ eventsRoutes.patch('/:id/sales-closed', authMiddleware, async (c) => {
     const existing = await prisma.event.findUnique({ where: { id } });
     if (!existing) {
       return c.json({ error: 'Event tidak ditemukan' }, 404);
+    }
+
+    const isExpired = new Date(existing.eventDate) <= new Date();
+    if (existing.salesClosed && isExpired) {
+      return c.json(
+        { error: 'Jadwal konser sudah berakhir. Perbarui tanggal konser ke jadwal mendatang terlebih dahulu sebelum membuka kembali penjualan.' },
+        400
+      );
     }
 
     const updated = await prisma.event.update({

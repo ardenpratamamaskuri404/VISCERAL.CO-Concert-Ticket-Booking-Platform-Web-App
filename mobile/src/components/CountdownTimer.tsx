@@ -51,28 +51,44 @@ export const CountdownBoxes = memo(function CountdownBoxes({
   const isSchedule = variant === 'schedule';
 
   return (
-    <View style={{ flexDirection: 'row', gap: 8 }}>
-      {boxes.map((box) => (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {boxes.map((box) => (
+          <View
+            key={box.label}
+            style={{
+              flex: 1,
+              backgroundColor: surfaceColor,
+              borderRadius: isSchedule ? 14 : 12,
+              paddingVertical: isSchedule ? 10 : 8,
+              alignItems: 'center',
+              borderWidth: 1,
+              borderColor,
+            }}
+          >
+            <Text style={{ color: goldColor, fontSize: isSchedule ? 20 : 16, fontWeight: '900' }}>
+              {String(box.val).padStart(2, '0')}
+            </Text>
+            <Text style={{ color: mutedColor, fontSize: isSchedule ? 10 : 9, fontWeight: '700' }}>
+              {box.label}
+            </Text>
+          </View>
+        ))}
+      </View>
+      {time.isPast && (
         <View
-          key={box.label}
           style={{
-            flex: 1,
-            backgroundColor: surfaceColor,
-            borderRadius: isSchedule ? 14 : 12,
-            paddingVertical: isSchedule ? 10 : 8,
+            backgroundColor: 'rgba(122, 46, 46, 0.2)',
+            borderRadius: 10,
+            paddingVertical: 6,
             alignItems: 'center',
-            borderWidth: 1,
-            borderColor,
           }}
         >
-          <Text style={{ color: goldColor, fontSize: isSchedule ? 20 : 16, fontWeight: '900' }}>
-            {String(box.val).padStart(2, '0')}
-          </Text>
-          <Text style={{ color: mutedColor, fontSize: isSchedule ? 10 : 9, fontWeight: '700' }}>
-            {box.label}
+          <Text style={{ color: '#f87171', fontSize: 10, fontWeight: '900', letterSpacing: 0.8 }}>
+            JADWAL EVENT TELAH SELESAI
           </Text>
         </View>
-      ))}
+      )}
     </View>
   );
 });
@@ -94,7 +110,13 @@ export const CountdownInline = memo(function CountdownInline({
     return () => clearInterval(timer);
   }, [targetDate]);
 
-  if (time.isPast) return null;
+  if (time.isPast) {
+    return (
+      <Text style={{ color: '#f87171', fontSize: 10, fontWeight: '800' }}>
+        Jadwal Lewat
+      </Text>
+    );
+  }
 
   return (
     <Text style={{ color, fontSize: 10, fontWeight: '800' }}>
